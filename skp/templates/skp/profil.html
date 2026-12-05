@@ -1,0 +1,43 @@
+{% extends 'skp/base.html' %}
+
+{% block title %}Profil Dosen · Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra{% endblock %}
+
+{% block content %}
+<div class="card card-skp p-4 bg-white">
+    <h1 class="h4 fw-bold mb-1">Profil Dosen</h1>
+    <p class="text-muted small mb-4">
+        Perbarui data identitas dan kepegawaian Anda. Periode SKP akan dibuat otomatis berdasarkan TMT.
+    </p>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">
+                {% for err in form.non_field_errors %}
+                    <div>{{ err }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="row g-3">
+            {% for field in form %}
+                <div class="col-md-6">
+                    <label for="{{ field.id_for_label }}" class="form-label fw-semibold">
+                        {{ field.label }}
+                    </label>
+                    {{ field }}
+                    {% for err in field.errors %}
+                        <div class="text-danger small mt-1">{{ err }}</div>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">Simpan Profil</button>
+            <a class="btn btn-outline-secondary" href="{% url 'dashboard' %}">Kembali ke Dashboard</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

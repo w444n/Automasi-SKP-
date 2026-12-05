@@ -1,0 +1,162 @@
+{% extends 'skp/base.html' %}
+
+{% block title %}{{ kategori_nama }} · {{ periode.nama_periode }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Kegiatan {{ kategori_nama }}</h1>
+        <p class="text-muted small mb-0">
+            {{ periode.nama_periode }} ({{ periode.tanggal_mulai|date:'d M Y' }} – {{ periode.tanggal_selesai|date:'d M Y' }})
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-1">
+        <a class="btn btn-sm {% if kategori == 'PENGAJARAN' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'pengajaran' %}">Pengajaran</a>
+        <a class="btn btn-sm {% if kategori == 'PENELITIAN' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'penelitian' %}">Penelitian</a>
+        <a class="btn btn-sm {% if kategori == 'PENGABDIAN' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'pengabdian' %}">Pengabdian</a>
+        <a class="btn btn-sm {% if kategori == 'PENUNJANG' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'penunjang' %}">Penunjang</a>
+        <a class="btn btn-sm btn-secondary" href="{% url 'rekap_skp' periode.id %}">Kembali ke Rekap</a>
+    </div>
+</div>
+
+{% if periode_dibuka %}
+<div class="card card-skp p-4 bg-white mb-4">
+    <h2 class="h5 fw-bold mb-3">Tambah Kegiatan {{ kategori_nama }}</h2>
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">
+                {% for err in form.non_field_errors %}
+                    <div>{{ err }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="row g-3">
+            {% for field in form %}
+                {% if field.is_hidden %}
+                    {{ field }}
+                {% else %}
+                    <div class="{% if kategori == 'PENGAJARAN' %}col-md-6{% else %}col-12{% endif %}">
+                        <label for="{{ field.id_for_label }}" class="form-label fw-semibold">
+                            {{ field.label }}
+                        </label>
+                        {{ field }}
+                        {% for err in field.errors %}
+                            <div class="text-danger small mt-1">{{ err }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">Simpan Kegiatan</button>
+            <a class="btn btn-outline-secondary" href="{% url 'rekap_skp' periode.id %}">Lihat Rekap SKP</a>
+        </div>
+    </form>
+</div>
+{% else %}
+<div class="alert alert-info mb-4">
+    Periode SKP ini berstatus <strong>Ditutup</strong>. Anda masih dapat melihat rekap dan mengunduh dokumen, namun data kegiatan tidak dapat ditambah, diubah, atau dihapus.
+</div>
+{% endif %}
+
+<div class="card card-skp p-4 bg-white">
+    <h2 class="h5 fw-bold mb-3">Daftar Kegiatan {{ kategori_nama }}</h2>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                {% if kategori == 'PENGAJARAN' %}
+                    <tr>
+                        <th>Periode Genap</th>
+                        <th>Uraian (Genap)</th>
+                        <th>Periode Ganjil</th>
+                        <th>Uraian (Ganjil)</th>
+                        <th>Aksi</th>
+                    </tr>
+                {% elif kategori == 'PENELITIAN' %}
+                    <tr>
+                        <th>Judul Kegiatan</th>
+                        <th>Judul Jurnal/Artikel</th>
+                        <th>Index / Akreditasi Jurnal</th>
+                        <th>Bukti Pendukung Tautan Jurnal/Artikel</th>
+                        <th>Aksi</th>
+                    </tr>
+                {% elif kategori == 'PENGABDIAN' %}
+                    <tr>
+                        <th>Judul Kegiatan</th>
+                        <th>Uraian Kegiatan &amp; Lokasi</th>
+                        <th>Tahun Kegiatan</th>
+                        <th>Nomor SK Penugasan</th>
+                        <th>Aksi</th>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <th>Judul Kegiatan/Organisasi</th>
+                        <th>Profesi/Peran</th>
+                        <th>Nomor SK Penugasan/Keanggotaan</th>
+                        <th>Aksi</th>
+                    </tr>
+                {% endif %}
+            </thead>
+            <tbody>
+                {% for x in items %}
+                    <tr>
+                        {% if kategori == 'PENGAJARAN' %}
+                            <td class="fw-semibold">{{ x.periode_genap|default:x.judul_kegiatan|default:'-' }}</td>
+                            <td class="small">{{ x.uraian_genap|default:x.uraian_kegiatan|default:'-'|linebreaksbr }}</td>
+                            <td class="fw-semibold">{{ x.periode_ganjil|default:'-' }}</td>
+                            <td class="small">{{ x.uraian_ganjil|default:'-'|linebreaksbr }}</td>
+                        {% elif kategori == 'PENELITIAN' %}
+                            <td class="fw-semibold">{{ x.judul_kegiatan|default:'-' }}</td>
+                            <td>{{ x.judul_jurnal|default:x.uraian_kegiatan|default:'-' }}</td>
+                            <td>{{ x.indeks_jurnal|default:'-' }}</td>
+                            <td class="small">
+                                {% if x.tautan_bukti %}
+                                    {% if 'http://' in x.tautan_bukti or 'https://' in x.tautan_bukti %}
+                                        <a href="{{ x.tautan_bukti }}" target="_blank" rel="noopener">{{ x.tautan_bukti }}</a>
+                                    {% else %}
+                                        {{ x.tautan_bukti }}
+                                    {% endif %}
+                                {% else %}
+                                    {{ x.bukti_dukung|default:'-' }}
+                                {% endif %}
+                            </td>
+                        {% elif kategori == 'PENGABDIAN' %}
+                            <td class="fw-semibold">{{ x.judul_kegiatan|default:'-' }}</td>
+                            <td class="small">{{ x.uraian_kegiatan|default:'-'|linebreaksbr }}</td>
+                            <td>{{ x.tahun_kegiatan|default:'-' }}</td>
+                            <td>{{ x.nomor_sk|default:x.bukti_dukung|default:'-' }}</td>
+                        {% else %}
+                            <td class="fw-semibold">{{ x.judul_kegiatan|default:'-' }}</td>
+                            <td>{{ x.profesi_peran|default:'-' }}</td>
+                            <td>{{ x.nomor_sk|default:x.bukti_dukung|default:'-' }}</td>
+                        {% endif %}
+                        <td>
+                            {% if periode_dibuka %}
+                                <div class="d-flex gap-2">
+                                    <a class="btn btn-outline-primary btn-sm" href="{% url 'edit_kegiatan' x.id %}">Edit</a>
+                                    <form method="post" action="{% url 'hapus_kegiatan' x.id %}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus kegiatan ini?');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Hapus</button>
+                                    </form>
+                                </div>
+                            {% else %}
+                                <span class="text-muted small">Terkunci</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="{% if kategori == 'PENUNJANG' %}4{% else %}5{% endif %}" class="text-muted text-center py-4">
+                            Belum ada kegiatan pada kategori {{ kategori_nama }}.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

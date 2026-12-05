@@ -1,0 +1,61 @@
+{% extends 'skp/base.html' %}
+
+{% block title %}Periode SKP · Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra{% endblock %}
+
+{% block content %}
+<div class="card card-skp p-4 bg-white">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h1 class="h4 fw-bold mb-1">Periode SKP</h1>
+            <p class="text-muted small mb-0">
+                Periode SKP milik <strong>{{ dosen.nama_lengkap }}</strong> berdasarkan Tanggal Mulai Tugas (TMT).
+            </p>
+        </div>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}">Kembali ke Dashboard</a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>No.</th>
+                    <th>Nama Periode</th>
+                    <th>Tahun</th>
+                    <th>Tanggal Mulai</th>
+                    <th>Tanggal Selesai</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in periode_list %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td class="fw-semibold">{{ p.nama_periode }}</td>
+                        <td>{{ p.tahun }}</td>
+                        <td>{{ p.tanggal_mulai|date:'d-m-Y' }}</td>
+                        <td>{{ p.tanggal_selesai|date:'d-m-Y' }}</td>
+                        <td>
+                            <span class="badge {% if p.status == 'DIBUKA' %}bg-success{% else %}bg-secondary{% endif %}">
+                                {{ p.get_status_display }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <a class="btn btn-primary btn-sm" href="{% url 'rekap_skp' p.id %}">Buka Rekap</a>
+                                <a class="btn btn-outline-primary btn-sm" href="{% url 'daftar_kegiatan' p.id 'pengajaran' %}">Kegiatan</a>
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-muted text-center py-4">
+                            Belum ada periode SKP. Pastikan TMT sudah diisi di menu <a href="{% url 'profil_dosen' %}">Profil</a>.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

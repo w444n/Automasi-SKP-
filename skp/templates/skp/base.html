@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --skp-maroon: #7A0D23;
+            --skp-maroon-dark: #580818;
+            --skp-maroon-light: #9E1B32;
+            --skp-maroon-soft: #FDF2F4;
+            --skp-maroon-border: #F2C9D2;
+            --skp-bg: #F8F5F6;
+
+            --bs-primary: #7A0D23;
+            --bs-primary-rgb: 122, 13, 35;
+            --bs-link-color: #7A0D23;
+            --bs-link-color-rgb: 122, 13, 35;
+            --bs-link-hover-color: #580818;
+            --bs-link-hover-color-rgb: 88, 8, 24;
+        }
+        body {
+            background-color: var(--skp-bg);
+            color: #1f2937;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        a {
+            color: var(--skp-maroon);
+        }
+        a:hover {
+            color: var(--skp-maroon-dark);
+        }
+        .navbar-skp {
+            background: linear-gradient(135deg, var(--skp-maroon-dark) 0%, var(--skp-maroon) 100%);
+        }
+        .navbar-skp .nav-link {
+            color: rgba(255, 255, 255, 0.92);
+            font-weight: 500;
+        }
+        .navbar-skp .nav-link:hover {
+            color: #ffffff;
+            text-decoration: underline;
+        }
+        .card-skp {
+            border: 1px solid #eadfe2;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(88, 8, 24, 0.06);
+        }
+        .stat-value {
+            font-size: 1.9rem;
+            font-weight: 700;
+            color: var(--skp-maroon);
+        }
+        .text-primary {
+            color: var(--skp-maroon) !important;
+        }
+        .bg-primary {
+            background-color: var(--skp-maroon) !important;
+        }
+        .btn-primary {
+            --bs-btn-bg: #7A0D23;
+            --bs-btn-border-color: #7A0D23;
+            --bs-btn-hover-bg: #580818;
+            --bs-btn-hover-border-color: #580818;
+            --bs-btn-active-bg: #470613;
+            --bs-btn-active-border-color: #470613;
+            --bs-btn-disabled-bg: #a85566;
+            --bs-btn-disabled-border-color: #a85566;
+            background-color: var(--skp-maroon);
+            border-color: var(--skp-maroon);
+        }
+        .btn-primary:hover,
+        .btn-primary:focus {
+            background-color: var(--skp-maroon-dark);
+            border-color: var(--skp-maroon-dark);
+        }
+        .btn-outline-primary {
+            --bs-btn-color: #7A0D23;
+            --bs-btn-border-color: #7A0D23;
+            --bs-btn-hover-bg: #7A0D23;
+            --bs-btn-hover-border-color: #7A0D23;
+            --bs-btn-active-bg: #580818;
+            --bs-btn-active-border-color: #580818;
+            color: var(--skp-maroon);
+            border-color: var(--skp-maroon);
+        }
+        .btn-outline-primary:hover,
+        .btn-outline-primary:focus {
+            background-color: var(--skp-maroon);
+            border-color: var(--skp-maroon);
+            color: #ffffff;
+        }
+        .form-control:focus,
+        .form-select:focus {
+            border-color: var(--skp-maroon-light);
+            box-shadow: 0 0 0 0.25rem rgba(122, 13, 35, 0.2);
+        }
+        .alert-info {
+            background-color: var(--skp-maroon-soft);
+            color: var(--skp-maroon-dark);
+            border-color: var(--skp-maroon-border);
+        }
+        .badge-tambahan {
+            background-color: var(--skp-maroon-soft);
+            color: var(--skp-maroon);
+            border: 1px solid var(--skp-maroon-border);
+        }
+        main {
+            flex: 1;
+        }
+        .navbar-skp .navbar-brand {
+            font-size: 1rem;
+            white-space: normal;
+            line-height: 1.3;
+        }
+        .skp-page-loader {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(248, 245, 246, 0.55);
+            backdrop-filter: blur(1px);
+        }
+        .skp-page-loader.is-active {
+            display: flex;
+        }
+        .skp-spinner {
+            width: 34px;
+            height: 34px;
+            border: 3px solid rgba(122, 13, 35, 0.2);
+            border-top-color: var(--skp-maroon);
+            border-radius: 50%;
+            animation: skp-spin 0.6s linear infinite;
+        }
+        @keyframes skp-spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-skp shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="{% block brand_href %}{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}{% endblock %}">
+                {% block brand_text %}Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra{% endblock %}
+            </a>
+            {% if request.user.is_authenticated %}
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSkp" aria-controls="navbarSkp" aria-expanded="false" aria-label="Buka navigasi">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarSkp">
+                    <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+                        {% block navbar_links %}
+                            {% if request.user.data_dosen and not request.user.data_dosen.wajib_ganti_password %}
+                                <li class="nav-item">
+                                    <a class="nav-link" href="{% url 'dashboard' %}">Dashboard</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="{% url 'profil_dosen' %}">Profil</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="{% url 'periode_skp' %}">Periode SKP</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="{% url 'riwayat_dokumen' %}">Riwayat Dokumen</a>
+                                </li>
+                            {% endif %}
+                            <li class="nav-item ms-lg-2">
+                                <form method="post" action="{% url 'logout' %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-light btn-sm">Keluar</button>
+                                </form>
+                            </li>
+                        {% endblock %}
+                    </ul>
+                </div>
+            {% endif %}
+        </div>
+    </nav>
+
+    <main class="container py-4">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="text-center py-3 text-muted border-top bg-white">
+        <small>Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra</small>
+    </footer>
+
+    <div id="skpPageLoader" class="skp-page-loader" aria-hidden="true">
+        <div class="skp-spinner" role="status" aria-label="Memuat"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    (function () {
+        const LOADING_DELAY_MS = 50;
+        const loader = document.getElementById('skpPageLoader');
+        if (!loader) return;
+
+        function showLoader() {
+            loader.classList.add('is-active');
+        }
+
+        function hideLoader() {
+            loader.classList.remove('is-active');
+        }
+
+        window.addEventListener('pageshow', hideLoader);
+
+        document.addEventListener('click', function (event) {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            const link = event.target.closest('a[href]');
+            if (!link) return;
+            const href = link.getAttribute('href') || '';
+            if (
+                !href ||
+                href.startsWith('#') ||
+                href.startsWith('javascript:') ||
+                link.hasAttribute('download') ||
+                (link.target && link.target !== '_self') ||
+                link.origin !== window.location.origin
+            ) {
+                return;
+            }
+            const isDownloadLink = href.indexOf('/unduh/') !== -1;
+            event.preventDefault();
+            showLoader();
+            setTimeout(function () {
+                window.location.href = link.href;
+                if (isDownloadLink) {
+                    setTimeout(hideLoader, 700);
+                }
+            }, LOADING_DELAY_MS);
+        });
+
+        document.addEventListener('submit', function (event) {
+            if (event.defaultPrevented) return;
+            const form = event.target;
+            if (!form || form.tagName !== 'FORM' || form.dataset.skpSubmitting === '1') return;
+
+            const action = form.getAttribute('action') || '';
+            const isDownloadForm = action.indexOf('/generate/') !== -1;
+
+            event.preventDefault();
+            form.dataset.skpSubmitting = '1';
+            if (event.submitter && event.submitter.name) {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = event.submitter.name;
+                hidden.value = event.submitter.value;
+                form.appendChild(hidden);
+            }
+            showLoader();
+            setTimeout(function () {
+                HTMLFormElement.prototype.submit.call(form);
+                if (isDownloadForm) {
+                    setTimeout(function () {
+                        delete form.dataset.skpSubmitting;
+                        hideLoader();
+                    }, 700);
+                }
+            }, LOADING_DELAY_MS);
+        });
+    })();
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

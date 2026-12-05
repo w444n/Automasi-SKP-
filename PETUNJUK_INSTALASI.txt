@@ -1,0 +1,31 @@
+PETUNJUK INSTALASI & MENJALANKAN APLIKASI
+========================================
+Sistem Automasi SKP Dosen (Django 6.1.3 / Python 3.14.6)
+
+1. Persiapan Virtual Environment
+   - Pastikan Python 3.14 terpasang.
+   - Aktifkan virtual environment:
+     Windows PowerShell:
+       .\.venv\Scripts\Activate.ps1
+     Windows CMD:
+       .venv\Scripts\activate.bat
+
+2. Instalasi Dependensi
+   pip install -r requirements.txt
+
+3. Migrasi Database (jika memasang pada database yang belum bermigrasi)
+   python manage.py migrate --plan
+   python manage.py migrate
+   python manage.py check
+
+4. Pengaturan Pejabat Penilai SKP (Wajib sebelum Generate Word)
+   - Masuk ke Django Admin: http://127.0.0.1:8000/admin/
+   - Buka menu "Pejabat Penilai SKP" -> Tambah data pejabat penilai dengan status "Aktif" dicentang.
+   - Sistem memastikan hanya terdapat satu pejabat penilai aktif pada satu waktu.
+
+5. Menjalankan Server Lokal
+   python manage.py runserver
+   Akses aplikasi pada: http://127.0.0.1:8000/
+
+6. Menjalankan Pengujian Otomatis
+   python manage.py test skp

@@ -1,0 +1,441 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:'SKP Dosen Universitas Nusa Putra (Admin)' }}{% endblock %}
+
+{% block dark-mode-vars %}{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    :root,
+    html,
+    html[data-theme="light"],
+    html[data-theme="dark"],
+    html[data-theme="auto"] {
+        --primary: #7A0D23;
+        --secondary: #580818;
+        --accent: #F9DCE2;
+        --primary-fg: #FFFFFF;
+
+        --body-fg: #1F2937;
+        --body-bg: #F8F5F6;
+        --body-quiet-color: #4B5563;
+        --body-medium-color: #374151;
+        --body-loud-color: #111827;
+
+        --darkened-bg: #FFFFFF;
+        --selected-bg: #FDF2F4;
+        --selected-row: #FDF2F4;
+        --hairline-color: #EADFE2;
+        --border-color: #D9C8CD;
+
+        --header-bg: #580818;
+        --header-color: #FFFFFF;
+        --header-branding-color: #FFFFFF;
+        --header-link-color: #FFFFFF;
+
+        --breadcrumbs-bg: #7A0D23;
+        --breadcrumbs-fg: #FCE7EC;
+        --breadcrumbs-link-fg: #FFFFFF;
+
+        --link-fg: #7A0D23;
+        --link-hover-color: #580818;
+        --link-selected-fg: #580818;
+
+        --error-fg: #B91C1C;
+
+        --button-fg: #FFFFFF;
+        --button-bg: #7A0D23;
+        --button-hover-bg: #580818;
+        --default-button-bg: #7A0D23;
+        --default-button-hover-bg: #580818;
+        --close-button-bg: #6B7280;
+        --close-button-hover-bg: #4B5563;
+        --delete-button-bg: #DC2626;
+        --delete-button-hover-bg: #B91C1C;
+
+        --object-tools-fg: #FFFFFF;
+        --object-tools-bg: #7A0D23;
+        --object-tools-hover-bg: #580818;
+
+        --message-info-bg: #FDF2F4;
+        --message-success-bg: #DCFCE7;
+        --message-warning-bg: #FEF3C7;
+        --message-error-bg: #FEE2E2;
+
+        color-scheme: light;
+    }
+
+    body {
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        background-color: #F8F5F6 !important;
+        color: #1F2937 !important;
+    }
+
+    #header {
+        background: linear-gradient(135deg, #580818 0%, #7A0D23 100%) !important;
+        color: #FFFFFF !important;
+        box-shadow: 0 2px 8px rgba(88, 8, 24, 0.14);
+        padding: 12px 24px;
+    }
+
+    #branding h1,
+    #site-name a:link,
+    #site-name a:visited {
+        color: #FFFFFF !important;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    #user-tools,
+    #user-tools a:link,
+    #user-tools a:visited,
+    #logout-form button {
+        color: #FFFFFF !important;
+    }
+
+    #user-tools a:hover,
+    #logout-form button:hover {
+        color: #FDE8EC !important;
+    }
+
+    .theme-toggle {
+        display: none !important;
+    }
+
+    div.breadcrumbs,
+    nav[aria-label] .breadcrumbs {
+        background: #7A0D23 !important;
+        color: #FCE7EC !important;
+        padding: 10px 24px;
+    }
+
+    .breadcrumbs a:link,
+    .breadcrumbs a:visited {
+        color: #FFFFFF !important;
+        font-weight: 500;
+    }
+
+    #content h1,
+    #content h2,
+    #content h3,
+    .titles h1 {
+        color: #1F2937;
+    }
+
+    .module,
+    #changelist,
+    #changelist-filter,
+    .submit-row,
+    .aligned {
+        background-color: #FFFFFF !important;
+        color: #1F2937 !important;
+        border: 1px solid #EADFE2 !important;
+        border-radius: 12px;
+        box-shadow: 0 4px 16px rgba(88, 8, 24, 0.06);
+    }
+
+    .module {
+        overflow: hidden;
+    }
+
+    .module h2,
+    .module caption,
+    .inline-group h2,
+    #changelist-filter h2 {
+        background: #7A0D23 !important;
+        color: #FFFFFF !important;
+        font-weight: 600;
+        padding: 10px 14px;
+    }
+
+    #changelist-filter h3 {
+        color: #374151 !important;
+        font-weight: 600;
+    }
+
+    #changelist-filter li a {
+        color: #374151 !important;
+    }
+
+    #changelist-filter li.selected a {
+        color: #7A0D23 !important;
+        font-weight: 700;
+    }
+
+    a.section:link,
+    a.section:visited {
+        color: #FFFFFF !important;
+    }
+
+    table thead th,
+    #result_list thead th {
+        background: #F8F9FA !important;
+        color: #1F2937 !important;
+        border-bottom: 2px solid #EADFE2 !important;
+    }
+
+    table thead th a:link,
+    table thead th a:visited {
+        color: #1F2937 !important;
+    }
+
+    table tbody td,
+    table tbody th,
+    #result_list tbody td,
+    #result_list tbody th {
+        background-color: #FFFFFF !important;
+        color: #1F2937 !important;
+        border-bottom: 1px solid #F1E8EA !important;
+    }
+
+    #result_list tbody tr:nth-child(even) td,
+    #result_list tbody tr:nth-child(even) th {
+        background-color: #FCF9FA !important;
+    }
+
+    #result_list tbody tr:hover td,
+    #result_list tbody tr:hover th {
+        background-color: #FDF2F4 !important;
+    }
+
+    #result_list tbody th a:link,
+    #result_list tbody th a:visited,
+    #result_list tbody td a:link,
+    #result_list tbody td a:visited {
+        color: #7A0D23 !important;
+        font-weight: 600;
+    }
+
+    #changelist .actions,
+    #changelist #toolbar {
+        background: #FFFFFF !important;
+        color: #1F2937 !important;
+        border-bottom: 1px solid #EADFE2 !important;
+        padding: 10px 14px;
+    }
+
+    #changelist .paginator {
+        background: #FFFFFF !important;
+        color: #4B5563 !important;
+        border-top: 1px solid #EADFE2 !important;
+    }
+
+    #nav-sidebar {
+        background-color: #FFFFFF !important;
+        border-right: 1px solid #EADFE2 !important;
+    }
+
+    #nav-sidebar .current-model {
+        background-color: #FDF2F4 !important;
+    }
+
+    #nav-sidebar .current-model a {
+        color: #7A0D23 !important;
+        font-weight: 700;
+    }
+
+    .form-row label,
+    .aligned label,
+    .help,
+    p.help,
+    .readonly {
+        color: #1F2937 !important;
+    }
+
+    .help,
+    p.help {
+        color: #4B5563 !important;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="email"],
+    input[type="url"],
+    input[type="number"],
+    input[type="date"],
+    textarea,
+    select,
+    .vTextField,
+    .vDateField {
+        background-color: #FFFFFF !important;
+        color: #1F2937 !important;
+        border: 1px solid #D1D5DB !important;
+        border-radius: 6px;
+        padding: 6px 10px;
+    }
+
+    input:focus,
+    textarea:focus,
+    select:focus {
+        border-color: #9E1B32 !important;
+        outline: 0;
+        box-shadow: 0 0 0 3px rgba(122, 13, 35, 0.16);
+    }
+
+    .button,
+    input[type=submit],
+    input[type=button],
+    .submit-row input,
+    a.button,
+    .object-tools a {
+        border-radius: 6px;
+        color: #FFFFFF !important;
+    }
+
+    .submit-row a.deletelink {
+        background-color: #DC2626 !important;
+        color: #FFFFFF !important;
+        border-radius: 6px;
+    }
+
+    ul.messagelist li {
+        color: #1F2937 !important;
+        border-radius: 8px;
+    }
+
+    body.login {
+        background-color: #F8F5F6 !important;
+    }
+
+    body.login #container {
+        border-radius: 12px;
+        border: 1px solid #EADFE2;
+        background-color: #FFFFFF !important;
+        color: #1F2937 !important;
+        box-shadow: 0 4px 16px rgba(88, 8, 24, 0.08);
+        overflow: hidden;
+    }
+
+    body.login #content-main,
+    body.login .form-row {
+        background: #FFFFFF !important;
+        color: #1F2937 !important;
+    }
+
+    body.login .submit-row {
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0;
+        background: #FFFFFF !important;
+    }
+
+    body.login .submit-row input[type=submit] {
+        width: 100%;
+        padding: 10px 16px;
+        font-weight: 600;
+        background: #7A0D23 !important;
+    }
+
+    .skp-page-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(248, 245, 246, 0.55);
+        backdrop-filter: blur(1px);
+    }
+
+    .skp-page-loader.is-active {
+        display: flex;
+    }
+
+    .skp-spinner {
+        width: 34px;
+        height: 34px;
+        border: 3px solid rgba(122, 13, 35, 0.2);
+        border-top-color: #7A0D23;
+        border-radius: 50%;
+        animation: skp-spin 0.6s linear infinite;
+    }
+
+    @keyframes skp-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+</style>
+{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}">{{ site_header|default:'SKP Dosen Universitas Nusa Putra (Admin)' }}</a></div>
+{% endblock %}
+
+{% block nav-global %}
+{% if has_permission %}
+<div style="margin-left: 16px;">
+    <a href="{% url 'admin:index' %}" style="color: #FFFFFF; text-decoration: none; font-weight: 500;">← Dashboard
+        Admin</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extrabody %}
+{{ block.super }}
+<div id="skpPageLoader" class="skp-page-loader" aria-hidden="true">
+    <div class="skp-spinner" role="status" aria-label="Memuat"></div>
+</div>
+<script>
+    (function () {
+        const LOADING_DELAY_MS = 50;
+        const loader = document.getElementById('skpPageLoader');
+        if (!loader) return;
+
+        function showLoader() {
+            loader.classList.add('is-active');
+        }
+
+        function hideLoader() {
+            loader.classList.remove('is-active');
+        }
+
+        window.addEventListener('pageshow', hideLoader);
+
+        document.addEventListener('click', function (event) {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+            const link = event.target.closest('a[href]');
+            if (!link) return;
+            const href = link.getAttribute('href') || '';
+            if (
+                !href ||
+                href.startsWith('#') ||
+                href.startsWith('javascript:') ||
+                link.hasAttribute('download') ||
+                (link.target && link.target !== '_self') ||
+                link.origin !== window.location.origin
+            ) {
+                return;
+            }
+            event.preventDefault();
+            showLoader();
+            setTimeout(function () {
+                window.location.href = link.href;
+            }, LOADING_DELAY_MS);
+        });
+
+        document.addEventListener('submit', function (event) {
+            if (event.defaultPrevented) return;
+            const form = event.target;
+            if (!form || form.tagName !== 'FORM' || form.dataset.skpSubmitting === '1') return;
+
+            event.preventDefault();
+            form.dataset.skpSubmitting = '1';
+            if (event.submitter && event.submitter.name) {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = event.submitter.name;
+                hidden.value = event.submitter.value;
+                form.appendChild(hidden);
+            }
+            showLoader();
+            setTimeout(function () {
+                HTMLFormElement.prototype.submit.call(form);
+            }, LOADING_DELAY_MS);
+        });
+    })();
+</script>
+{% endblock %}

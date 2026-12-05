@@ -1,0 +1,257 @@
+{% extends "skp/base.html" %}
+{% load i18n log admin_filters skp_admin_tags %}
+
+{% block title %}SKP Dosen Universitas Nusa Putra (Admin){% endblock %}
+
+{% block brand_href %}{% url 'admin:index' %}{% endblock %}
+{% block brand_text %}SKP Dosen Universitas Nusa Putra (Admin){% endblock %}
+
+{% block navbar_links %}
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'admin:index' %}">Dashboard</a>
+    </li>
+    {% for app in app_list %}
+        {% if app.app_label == 'skp' %}
+            {% for model in app.models %}
+                {% if model.admin_url %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ model.admin_url }}">{{ model.name }}</a>
+                    </li>
+                {% endif %}
+            {% endfor %}
+        {% endif %}
+    {% endfor %}
+    {% if user.has_usable_password %}
+        <li class="nav-item">
+            <a class="nav-link" href="{% url 'admin:password_change' %}">Ganti Password</a>
+        </li>
+    {% endif %}
+    <li class="nav-item ms-lg-2">
+        <form method="post" action="{% url 'admin:logout' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'login' %}">
+            <button type="submit" class="btn btn-outline-light btn-sm">Keluar</button>
+        </form>
+    </li>
+{% endblock %}
+
+{% block content %}
+{% get_skp_admin_summary as summary %}
+
+<div class="card card-skp p-4 bg-white mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Dashboard Admin</h1>
+            <p class="text-muted mb-0">
+                Selamat datang, <strong>{{ user.get_full_name|default:user.username }}</strong>
+                · Administrator Sistem Automasi SKP
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            {% if perms.skp.add_dosen or user.is_superuser %}
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'admin:skp_dosen_add' %}">+ Tambah Dosen</a>
+            {% endif %}
+            {% if perms.skp.view_pejabatpenilaiskp or perms.skp.change_pejabatpenilaiskp or user.is_superuser %}
+                <a class="btn btn-primary btn-sm" href="{% url 'admin:skp_pejabatpenilaiskp_changelist' %}">Atur Pejabat Penilai</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-2">
+        <div class="card card-skp p-3 bg-white h-100">
+            <div class="text-muted small">Data Dosen</div>
+            <div class="stat-value">{{ summary.total_dosen }}</div>
+            <a href="{% url 'admin:skp_dosen_changelist' %}" class="small text-decoration-none mt-1 d-inline-block">
+                Kelola →
+            </a>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <div class="card card-skp p-3 bg-white h-100">
+            <div class="text-muted small">Periode SKP</div>
+            <div class="stat-value">{{ summary.total_periode }}</div>
+            <a href="{% url 'admin:skp_periodeskp_changelist' %}" class="small text-decoration-none mt-1 d-inline-block">
+                Kelola →
+            </a>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <div class="card card-skp p-3 bg-white h-100">
+            <div class="text-muted small">Total Kegiatan</div>
+            <div class="stat-value">{{ summary.total_kegiatan }}</div>
+            <a href="{% url 'admin:skp_kegiatandosen_changelist' %}" class="small text-decoration-none mt-1 d-inline-block">
+                Kelola →
+            </a>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <div class="card card-skp p-3 bg-white h-100">
+            <div class="text-muted small">Dokumen SKP</div>
+            <div class="stat-value">{{ summary.total_dokumen }}</div>
+            <a href="{% url 'admin:skp_dokumenskp_changelist' %}" class="small text-decoration-none mt-1 d-inline-block">
+                Kelola →
+            </a>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <div class="card card-skp p-3 bg-white h-100">
+            <div class="text-muted small">Pejabat Penilai</div>
+            <div class="stat-value">{{ summary.total_pejabat }}</div>
+            <a href="{% url 'admin:skp_pejabatpenilaiskp_changelist' %}" class="small text-decoration-none mt-1 d-inline-block">
+                Kelola →
+            </a>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <div class="card card-skp p-3 bg-white h-100">
+            <div class="text-muted small">Akun Pengguna</div>
+            <div class="stat-value">{{ summary.total_user }}</div>
+            <a href="{% url 'admin:auth_user_changelist' %}" class="small text-decoration-none mt-1 d-inline-block">
+                Kelola →
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="card card-skp p-4 bg-white mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h2 class="h5 fw-bold mb-1">Daftar Pengelolaan Data SKP</h2>
+            <p class="text-muted small mb-0">
+                Kelola master dosen, periode SKP, kegiatan tridharma, pejabat penilai, dokumen SKP, dan hak akses pengguna.
+            </p>
+        </div>
+        <div>
+            {% if summary.pejabat_aktif %}
+                <span class="badge badge-tambahan px-3 py-2">
+                    Pejabat Penilai Aktif: {{ summary.pejabat_aktif.nama_lengkap }}
+                </span>
+            {% else %}
+                <span class="badge bg-warning text-dark px-3 py-2">
+                    Pejabat penilai aktif belum diatur
+                </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Modul Data</th>
+                    <th>Kategori</th>
+                    <th>Jumlah</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in app_list %}
+                    {% for model in app.models %}
+                        {% with model_key=app.app_label|add:"."|add:model.object_name %}
+                            <tr>
+                                <td class="fw-semibold">
+                                    {% if model.admin_url %}
+                                        <a href="{{ model.admin_url }}" class="text-decoration-none">{{ model.name }}</a>
+                                    {% else %}
+                                        {{ model.name }}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge {% if app.app_label == 'skp' %}badge-tambahan{% else %}bg-secondary{% endif %}">
+                                        {{ app.name }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="fw-semibold">{{ summary.model_counts|get_model_count:model_key }}</span>
+                                    <span class="text-muted small">data</span>
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        {% if model.admin_url %}
+                                            <a class="btn btn-primary btn-sm" href="{{ model.admin_url }}">
+                                                {% if model.view_only %}Lihat Data{% else %}Kelola Data{% endif %}
+                                            </a>
+                                        {% endif %}
+                                        {% if model.add_url %}
+                                            <a class="btn btn-outline-primary btn-sm" href="{{ model.add_url }}">+ Tambah</a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endwith %}
+                    {% endfor %}
+                {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-muted text-center py-4">
+                            Anda tidak memiliki izin untuk melihat atau mengubah data modul admin.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card card-skp p-4 bg-white">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="h5 fw-bold mb-1">Aktivitas Terbaru</h2>
+            <p class="text-muted small mb-0">10 riwayat perubahan terakhir pada panel administrasi.</p>
+        </div>
+    </div>
+
+    {% get_admin_log 10 as admin_log for_user user %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Tindakan</th>
+                    <th>Objek</th>
+                    <th>Jenis Data</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in admin_log %}
+                    <tr>
+                        <td>
+                            {% if entry.is_addition %}
+                                <span class="badge bg-success">Tambah</span>
+                            {% elif entry.is_change %}
+                                <span class="badge bg-primary">Ubah</span>
+                            {% elif entry.is_deletion %}
+                                <span class="badge bg-danger">Hapus</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Lainnya</span>
+                            {% endif %}
+                        </td>
+                        <td class="fw-semibold">
+                            {% if entry.is_deletion or not entry.get_admin_url %}
+                                {{ entry.object_repr|to_object_display_value }}
+                            {% else %}
+                                <a href="{{ entry.get_admin_url }}" class="text-decoration-none">
+                                    {{ entry.object_repr|to_object_display_value }}
+                                </a>
+                            {% endif %}
+                        </td>
+                        <td class="text-muted small">
+                            {% if entry.content_type %}
+                                {{ entry.content_type.name|capfirst }}
+                            {% else %}
+                                Tidak diketahui
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="3" class="text-muted text-center py-4">
+                            Belum ada aktivitas terbaru pada sesi ini.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

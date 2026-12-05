@@ -1,0 +1,104 @@
+
+{% extends 'skp/base.html' %}
+
+{% block title %}Profil Dosen{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3">
+                <h4 class="mb-0">Profil Dosen</h4>
+            </div>
+
+            <div class="card-body">
+
+                <div class="mb-3">
+                    <label class="form-label">Nama Lengkap</label>
+                    <input type="text" class="form-control"
+                           value="{{ dosen.nama_lengkap }}" readonly>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">NIDN</label>
+                    <input type="text" class="form-control"
+                           value="{{ dosen.nidn|default:'-' }}" readonly>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">NIP</label>
+                    <input type="text" class="form-control"
+                           value="{{ dosen.nip|default:'-' }}" readonly>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Program Studi</label>
+                    <input type="text" class="form-control"
+                           value="{{ dosen.homebase_prodi|default:'-' }}" readonly>
+                </div>
+
+                <hr>
+
+                <h5>Data TMT</h5>
+                {% if dosen.tmt %}
+
+                    <div class="alert alert-success">
+                        TMT sudah tersimpan.
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Tanggal Mulai Tugas</label>
+                        <input type="date"
+                               class="form-control"
+                               value="{{ dosen.tmt|date:'Y-m-d' }}"
+                               readonly>
+                    </div>
+
+                    <p class="text-muted">
+                        Periode SKP dibuat otomatis berdasarkan TMT yang telah disimpan.
+                    </p>
+
+                {% else %}
+
+                    <div class="alert alert-info">
+                        Silakan isi Tanggal Mulai Tugas (TMT) untuk membuat periode SKP.
+                    </div>
+
+                    <form method="POST">
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                Tanggal Mulai Tugas (TMT)
+                            </label>
+
+                            <input
+                                type="date"
+                                name="tmt"
+                                class="form-control"
+                                max="{{ today|date:'Y-m-d' }}"
+                                required
+                            >
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            Simpan TMT
+                        </button>
+                    </form>
+
+                {% endif %}
+
+                <a href="{% url 'dashboard' %}"
+                   class="btn btn-secondary mt-3">
+                    Kembali
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}

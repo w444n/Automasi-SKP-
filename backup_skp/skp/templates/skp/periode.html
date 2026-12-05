@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Periode SKP - Automasi SKP Dosen</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        .navbar {
+            background: #1e3a8a;
+            color: white;
+            padding: 18px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .navbar a {
+            color: white;
+            text-decoration: none;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 35px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 28px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.04);
+            margin-bottom: 25px;
+        }
+
+        h1, h2 {
+            color: #1e3a8a;
+            margin-bottom: 18px;
+        }
+
+        p {
+            color: #64748b;
+            line-height: 1.7;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 14px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 14px;
+        }
+
+        th {
+            background: #eff6ff;
+            color: #1e3a8a;
+        }
+
+        .empty {
+            padding: 20px 0;
+            color: #64748b;
+        }
+
+        .btn {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 11px 20px;
+            background: #1e40af;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+        }
+
+        footer {
+            text-align: center;
+            padding: 30px;
+            color: #94a3b8;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="navbar">
+    <h2>Automasi SKP Dosen</h2>
+    <a href="{% url 'dashboard' %}">Kembali ke Dashboard</a>
+</div>
+
+<div class="container">
+
+    <div class="card">
+        <h1>Periode SKP</h1>
+        <p>
+            Halaman ini menampilkan periode SKP berdasarkan TMT
+            yang telah dimasukkan oleh dosen.
+        </p>
+        <p>
+            <strong>Nama Dosen:</strong> {{ dosen.nama_lengkap }}
+        </p>
+    </div>
+
+    <div class="card">
+        <h2>Daftar Periode</h2>
+
+        {% if periode_skp %}
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>Nama Periode</th>
+                            <th>Tahun</th>
+                            <th>Tanggal Mulai</th>
+                            <th>Tanggal Selesai</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for periode in periode_skp %}
+                            <tr>
+                                <td>{{ forloop.counter }}</td>
+                                <td>{{ periode.nama_periode }}</td>
+                                <td>{{ periode.tahun }}</td>
+                                <td>{{ periode.tanggal_mulai|date:"d-m-Y" }}</td>
+                                <td>{{ periode.tanggal_selesai|date:"d-m-Y" }}</td>
+                                <td>{{ periode.get_status_display }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="empty">
+                Belum ada periode SKP. Silakan lengkapi TMT
+                melalui halaman Profil Dosen.
+            </p>
+        {% endif %}
+    </div>
+
+    <a href="{% url 'dashboard' %}" class="btn">
+        Kembali ke Dashboard
+    </a>
+
+</div>
+
+<footer>
+    © 2026 Universitas Nusa Putra | Sistem Automasi SKP Dosen
+</footer>
+
+</body>
+</html>

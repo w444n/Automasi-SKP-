@@ -1,0 +1,574 @@
+from importlib import import_module
+from pathlib import Path
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import (
+    BACKEND_SESSION_KEY,
+    HASH_SESSION_KEY,
+    SESSION_KEY,
+    authenticate,
+    login,
+    logout,
+    update_session_auth_hash,
+)
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
+from django.db.models import Q
+from django.http import FileResponse, Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+
+from .docx_generator import generate_skp_docx
+from .forms import (
+    GantiPasswordForm,
+    KegiatanDosenForm,
+    LoginDosenForm,
+    ProfilDosenForm,
+)
+from .middleware import ADMIN_SESSION_COOKIE_NAME
+from .models import (
+    DokumenSKP,
+    Dosen,
+    KegiatanDosen,
+    PejabatPenilaiSKP,
+    PeriodeSKP,
+)
+
+
+def _require_dosen_ready(request):
+    """
+    Memastikan pengguna terautentikasi memiliki data dosen aktif dan
+    telah mengganti password awal sebelum mengakses halaman aplikasi.
+    """
+    dosen = getattr(request.user, 'data_dosen', None)
+    if dosen is None or not dosen.aktif:
+        logout(request)
+        messages.error(request, 'Silakan masuk menggunakan akun dosen yang aktif.')
+        return None, redirect('login')
+
+    if dosen.wajib_ganti_password:
+        return None, redirect('ganti_password')
+
+    return dosen, None
+
+
+def _periode_milik_dosen(request, periode_id):
+    """Mengambil periode SKP milik dosen yang berstatus tampil di portal user."""
+    dosen, redirect_response = _require_dosen_ready(request)
+    if redirect_response:
+        return None, None, redirect_response
+    periode = get_object_or_404(
+        PeriodeSKP,
+        pk=periode_id,
+        dosen=dosen,
+        status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+    )
+    return dosen, periode, None
+
+
+def _login_admin_session(request, user, response):
+    """Menyimpan sesi login admin pada cookie khusus admin tanpa menimpa sesi dosen."""
+    engine = import_module(settings.SESSION_ENGINE)
+    admin_session = engine.SessionStore(request.COOKIES.get(ADMIN_SESSION_COOKIE_NAME))
+    if not admin_session.is_empty():
+        admin_session.flush()
+    else:
+        admin_session.create()
+
+    backend = getattr(user, 'backend', settings.AUTHENTICATION_BACKENDS[0])
+    admin_session[SESSION_KEY] = str(user.pk)
+    admin_session[BACKEND_SESSION_KEY] = backend
+    admin_session[HASH_SESSION_KEY] = user.get_session_auth_hash()
+    admin_session.save()
+
+    response.set_cookie(
+        ADMIN_SESSION_COOKIE_NAME,
+        admin_session.session_key,
+        max_age=settings.SESSION_COOKIE_AGE,
+        domain=settings.SESSION_COOKIE_DOMAIN,
+        path=settings.SESSION_COOKIE_PATH,
+        secure=settings.SESSION_COOKIE_SECURE or None,
+        httponly=settings.SESSION_COOKIE_HTTPONLY or None,
+        samesite=settings.SESSION_COOKIE_SAMESITE,
+    )
+    return response
+
+
+def login_dosen(request):
+    next_url = request.POST.get('next') or request.GET.get('next') or ''
+    if request.method == 'GET' and request.user.is_authenticated:
+        dosen = getattr(request.user, 'data_dosen', None)
+        if dosen and dosen.aktif:
+            return redirect('ganti_password' if dosen.wajib_ganti_password else 'dashboard')
+
+    form = LoginDosenForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        identifier = form.cleaned_data['identifier']
+        password = form.cleaned_data['password']
+
+        matches = list(
+            Dosen.objects.select_related('user')
+            .filter(
+                (Q(nidn=identifier) & ~Q(nidn=''))
+                | (Q(nuptk=identifier) & ~Q(nuptk=''))
+                | (Q(nip=identifier) & ~Q(nip=''))
+            )
+            .distinct()
+        )
+
+        if len(matches) > 1:
+            messages.error(
+                request,
+                'Identitas yang dimasukkan terdaftar pada lebih dari satu akun dosen. '
+                'Silakan hubungi administrator untuk perbaikan data.',
+            )
+            return render(request, 'skp/login.html', {'form': form, 'next': next_url})
+
+        if len(matches) == 0:
+            admin_user = authenticate(request, username=identifier, password=password)
+            if admin_user is not None and admin_user.is_active and (admin_user.is_staff or admin_user.is_superuser):
+                if (
+                    next_url
+                    and next_url.startswith('/admin')
+                    and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()})
+                ):
+                    response = redirect(next_url)
+                else:
+                    response = redirect('admin:index')
+                return _login_admin_session(request, admin_user, response)
+
+            messages.error(
+                request,
+                'NIDN / NUPTK / NIP / Username atau password yang Anda masukkan salah.',
+            )
+            return render(request, 'skp/login.html', {'form': form, 'next': next_url})
+
+        dosen = matches[0]
+        if not dosen.aktif or dosen.user is None or not dosen.user.is_active:
+            messages.error(
+                request,
+                'Akun dosen tidak ditemukan atau sedang tidak aktif.',
+            )
+            return render(request, 'skp/login.html', {'form': form, 'next': next_url})
+
+        user = authenticate(
+            request,
+            username=dosen.user.username,
+            password=password,
+        )
+
+        if user is None:
+            messages.error(
+                request,
+                'NIDN / NUPTK / NIP / Username atau password yang Anda masukkan salah.',
+            )
+            return render(request, 'skp/login.html', {'form': form, 'next': next_url})
+
+        login(request, user)
+        request.session.set_expiry(60 * 60 * 24 * 30)
+
+        if dosen.wajib_ganti_password:
+            return redirect('ganti_password')
+        if (
+            next_url
+            and not next_url.startswith('/admin')
+            and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()})
+        ):
+            return redirect(next_url)
+        return redirect('dashboard')
+
+    return render(request, 'skp/login.html', {'form': form, 'next': next_url})
+
+
+@login_required(login_url='login')
+def ganti_password(request):
+    dosen = getattr(request.user, 'data_dosen', None)
+    if dosen is None or not dosen.aktif:
+        logout(request)
+        messages.error(request, 'Data dosen tidak ditemukan atau tidak aktif.')
+        return redirect('login')
+
+    if not dosen.wajib_ganti_password:
+        return redirect('dashboard')
+
+    form = GantiPasswordForm(request.POST or None, user=request.user)
+    if request.method == 'POST' and form.is_valid():
+        password_baru = form.cleaned_data['password_baru']
+        request.user.set_password(password_baru)
+        request.user.save(update_fields=['password'])
+
+        dosen.wajib_ganti_password = False
+        dosen.save(update_fields=['wajib_ganti_password'])
+
+        update_session_auth_hash(request, request.user)
+        request.session.set_expiry(60 * 60 * 24 * 30)
+        request.session.save()
+        messages.success(request, 'Password berhasil diperbarui.')
+        return redirect('dashboard')
+
+    return render(request, 'skp/ganti_password.html', {'form': form, 'dosen': dosen})
+
+
+@login_required(login_url='login')
+def dashboard(request):
+    dosen, redirect_response = _require_dosen_ready(request)
+    if redirect_response:
+        return redirect_response
+
+    periode_list = PeriodeSKP.objects.filter(
+        dosen=dosen,
+        status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+    ).order_by('-tahun', 'tanggal_mulai')
+    kegiatan_qs = KegiatanDosen.objects.filter(
+        dosen=dosen,
+        periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+    )
+
+    ringkasan = [
+        {
+            'kode': kode,
+            'nama': nama,
+            'jumlah': kegiatan_qs.filter(kategori=kode).count(),
+        }
+        for kode, nama in KegiatanDosen.KATEGORI_CHOICES
+    ]
+
+    context = {
+        'dosen': dosen,
+        'periode_list': periode_list,
+        'ringkasan': ringkasan,
+        'jumlah_kegiatan': kegiatan_qs.count(),
+        'jumlah_dokumen': DokumenSKP.objects.filter(
+            dosen=dosen,
+            periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+        ).count(),
+        'periode_utama': periode_list.filter(status='DIBUKA').first() or periode_list.first(),
+    }
+    return render(request, 'skp/dashboard.html', context)
+
+
+@login_required(login_url='login')
+def profil_dosen(request):
+    dosen, redirect_response = _require_dosen_ready(request)
+    if redirect_response:
+        return redirect_response
+
+    old_tmt = dosen.tmt
+    form = ProfilDosenForm(request.POST or None, instance=dosen)
+    if request.method == 'POST' and form.is_valid():
+        dosen = form.save()
+        if dosen.tmt and dosen.tmt != old_tmt:
+            dosen.buat_periode_skp_otomatis()
+        messages.success(request, 'Profil dosen berhasil diperbarui.')
+        return redirect('profil_dosen')
+
+    return render(request, 'skp/profil.html', {'form': form, 'dosen': dosen})
+
+
+@login_required(login_url='login')
+def periode_skp(request):
+    dosen, redirect_response = _require_dosen_ready(request)
+    if redirect_response:
+        return redirect_response
+
+    periode_list = PeriodeSKP.objects.filter(
+        dosen=dosen,
+        status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+    ).order_by('-tahun', 'tanggal_mulai')
+    return render(
+        request,
+        'skp/periode.html',
+        {
+            'dosen': dosen,
+            'periode_list': periode_list,
+        },
+    )
+
+
+@login_required(login_url='login')
+def daftar_kegiatan(request, periode_id, kategori):
+    dosen, periode, redirect_response = _periode_milik_dosen(request, periode_id)
+    if redirect_response:
+        return redirect_response
+
+    kategori_upper = kategori.upper()
+    kategori_valid = dict(KegiatanDosen.KATEGORI_CHOICES)
+    if kategori_upper not in kategori_valid:
+        raise Http404('Kategori kegiatan tidak tersedia.')
+
+    periode_dibuka = periode.status == 'DIBUKA'
+    items = KegiatanDosen.objects.filter(
+        dosen=dosen,
+        periode=periode,
+        kategori=kategori_upper,
+    ).order_by('-tanggal_kegiatan', 'judul_kegiatan')
+
+    form = KegiatanDosenForm(
+        request.POST or None,
+        request.FILES or None,
+        kategori_awal=kategori_upper,
+        periode=periode,
+    )
+
+    if request.method == 'POST':
+        if not periode_dibuka:
+            messages.error(request, 'Periode SKP sudah ditutup. Kegiatan tidak dapat ditambahkan.')
+            return redirect(
+                'daftar_kegiatan',
+                periode_id=periode.id,
+                kategori=kategori_upper.lower(),
+            )
+        if form.is_valid():
+            item = form.save(commit=False)
+            item.dosen = dosen
+            item.periode = periode
+            item.kategori = kategori_upper
+            try:
+                item.full_clean()
+                item.save()
+                messages.success(request, 'Kegiatan berhasil ditambahkan.')
+                return redirect(
+                    'daftar_kegiatan',
+                    periode_id=periode.id,
+                    kategori=kategori_upper.lower(),
+                )
+            except ValidationError as exc:
+                for err in exc.messages:
+                    messages.error(request, err)
+
+    return render(
+        request,
+        'skp/kegiatan.html',
+        {
+            'dosen': dosen,
+            'periode': periode,
+            'periode_dibuka': periode_dibuka,
+            'kategori': kategori_upper,
+            'kategori_nama': kategori_valid[kategori_upper],
+            'items': items,
+            'form': form,
+        },
+    )
+
+
+@login_required(login_url='login')
+def edit_kegiatan(request, kegiatan_id):
+    dosen, redirect_response = _require_dosen_ready(request)
+    if redirect_response:
+        return redirect_response
+
+    item = get_object_or_404(
+        KegiatanDosen,
+        pk=kegiatan_id,
+        dosen=dosen,
+        periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+    )
+    if item.periode.status != 'DIBUKA':
+        messages.error(request, 'Periode SKP sudah ditutup. Kegiatan tidak dapat diubah.')
+        return redirect(
+            'daftar_kegiatan',
+            periode_id=item.periode_id,
+            kategori=item.kategori.lower(),
+        )
+
+    form = KegiatanDosenForm(
+        request.POST or None,
+        request.FILES or None,
+        instance=item,
+        kategori_awal=item.kategori,
+        periode=item.periode,
+    )
+
+    if request.method == 'POST' and form.is_valid():
+        updated = form.save(commit=False)
+        updated.dosen = dosen
+        updated.periode = item.periode
+        updated.kategori = item.kategori
+        try:
+            updated.full_clean()
+            updated.save()
+            messages.success(request, 'Kegiatan berhasil diperbarui.')
+            return redirect(
+                'daftar_kegiatan',
+                periode_id=updated.periode_id,
+                kategori=updated.kategori.lower(),
+            )
+        except ValidationError as exc:
+            for err in exc.messages:
+                messages.error(request, err)
+
+    return render(
+        request,
+        'skp/edit_kegiatan.html',
+        {
+            'dosen': dosen,
+            'form': form,
+            'item': item,
+        },
+    )
+
+
+@login_required(login_url='login')
+@require_POST
+def hapus_kegiatan(request, kegiatan_id):
+    dosen, redirect_response = _require_dosen_ready(request)
+    if redirect_response:
+        return redirect_response
+
+    item = get_object_or_404(
+        KegiatanDosen,
+        pk=kegiatan_id,
+        dosen=dosen,
+        periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+    )
+    periode_id = item.periode_id
+    kategori = item.kategori.lower()
+    if item.periode.status != 'DIBUKA':
+        messages.error(request, 'Periode SKP sudah ditutup. Kegiatan tidak dapat dihapus.')
+        return redirect('daftar_kegiatan', periode_id=periode_id, kategori=kategori)
+
+    if item.file_bukti_dukung:
+        item.file_bukti_dukung.delete(save=False)
+    item.delete()
+    messages.success(request, 'Kegiatan berhasil dihapus.')
+    return redirect('daftar_kegiatan', periode_id=periode_id, kategori=kategori)
+
+
+@login_required(login_url='login')
+def rekap_skp(request, periode_id):
+    dosen, periode, redirect_response = _periode_milik_dosen(request, periode_id)
+    if redirect_response:
+        return redirect_response
+
+    items = list(
+        KegiatanDosen.objects.filter(dosen=dosen, periode=periode).order_by(
+            'kategori', 'kelompok_hasil', 'judul_kegiatan'
+        )
+    )
+
+    ringkasan = [
+        {
+            'kode': kode,
+            'nama': nama,
+            'jumlah': sum(1 for x in items if x.kategori == kode),
+        }
+        for kode, nama in KegiatanDosen.KATEGORI_CHOICES
+    ]
+
+    hasil_utama = [x for x in items if x.kelompok_hasil == 'UTAMA']
+    hasil_tambahan = [x for x in items if x.kelompok_hasil == 'TAMBAHAN']
+    pejabat_aktif = PejabatPenilaiSKP.get_aktif()
+
+    return render(
+        request,
+        'skp/rekap.html',
+        {
+            'dosen': dosen,
+            'periode': periode,
+            'items': items,
+            'hasil_utama': hasil_utama,
+            'hasil_tambahan': hasil_tambahan,
+            'total_kegiatan': len(items),
+            'ringkasan': ringkasan,
+            'pejabat_aktif': pejabat_aktif,
+        },
+    )
+
+
+@login_required(login_url='login')
+def generate_skp(request, periode_id):
+    dosen, periode, redirect_response = _periode_milik_dosen(request, periode_id)
+    if redirect_response:
+        return redirect_response
+
+    pejabat_aktif = PejabatPenilaiSKP.get_aktif()
+    if pejabat_aktif is None:
+        messages.error(
+            request,
+            'Pejabat penilai SKP yang aktif belum diatur oleh administrator. '
+            'Dokumen SKP belum dapat dibuat.',
+        )
+        return redirect('rekap_skp', periode_id=periode.id)
+
+    kegiatan_list = list(
+        KegiatanDosen.objects.filter(dosen=dosen, periode=periode).order_by('id')
+    )
+
+    try:
+        output = generate_skp_docx(dosen, periode, kegiatan_list, pejabat_aktif)
+    except Exception as exc:
+        messages.error(request, f'Dokumen SKP gagal dibuat: {exc}')
+        return redirect('rekap_skp', periode_id=periode.id)
+
+    safe_name = (
+        ''.join(c for c in dosen.nama_lengkap if c.isalnum() or c in (' ', '-', '_'))
+        .strip()
+        .replace(' ', '_')
+    ) or 'Dosen'
+    filename = f'SKP_{safe_name}_{periode.tahun}.docx'
+
+    dokumen = DokumenSKP(dosen=dosen, periode=periode, nama_file=filename)
+    dokumen.file_dokumen.save(filename, ContentFile(output.getvalue()), save=True)
+
+    response = HttpResponse(
+        output.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+
+@login_required(login_url='login')
+def riwayat_dokumen(request):
+    dosen, redirect_response = _require_dosen_ready(request)
+    if redirect_response:
+        return redirect_response
+
+    dokumen_list = (
+        DokumenSKP.objects.filter(
+            dosen=dosen,
+            periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+        )
+        .select_related('periode')
+        .order_by('-dibuat_pada')
+    )
+    return render(
+        request,
+        'skp/riwayat.html',
+        {
+            'dosen': dosen,
+            'dokumen_list': dokumen_list,
+        },
+    )
+
+
+@login_required(login_url='login')
+def unduh_dokumen(request, dokumen_id):
+    dosen, redirect_response = _require_dosen_ready(request)
+    if redirect_response:
+        return redirect_response
+
+    dokumen = get_object_or_404(
+        DokumenSKP,
+        pk=dokumen_id,
+        dosen=dosen,
+        periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+    )
+    if not dokumen.file_dokumen or not Path(dokumen.file_dokumen.path).exists():
+        raise Http404('File dokumen tidak ditemukan di server.')
+
+    return FileResponse(
+        dokumen.file_dokumen.open('rb'),
+        as_attachment=True,
+        filename=dokumen.nama_file,
+    )
+
+
+@login_required(login_url='login')
+@require_POST
+def logout_dosen(request):
+    logout(request)
+    return redirect('login')
