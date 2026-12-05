@@ -557,11 +557,17 @@ def unduh_dokumen(request, dokumen_id):
         dosen=dosen,
         periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
     )
-    if not dokumen.file_dokumen or not Path(dokumen.file_dokumen.path).exists():
-        raise Http404('File dokumen tidak ditemukan di server.')
+
+    if not dokumen.file_dokumen:
+        raise Http404('File dokumen tidak ditemukan.')
+
+    try:
+        file_obj = dokumen.file_dokumen.open('rb')
+    except (FileNotFoundError, OSError) as exc:
+        raise Http404('File dokumen tidak dapat ditemukan.') from exc
 
     return FileResponse(
-        dokumen.file_dokumen.open('rb'),
+        file_obj,
         as_attachment=True,
         filename=dokumen.nama_file,
     )
