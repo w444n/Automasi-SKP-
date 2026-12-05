@@ -27,6 +27,7 @@ SECRET_KEY = 'django-insecure-w12b3iqauppapy03@0l425w(*n%g06up7&y@su0g!+&xhmkfe#
 DEBUG = False
 
 ALLOWED_HOSTS = [
+    "lsu-skp-dosen.vercel.app",
     "automasi-skp-9yc9.vercel.app",
     os.environ.get("VERCEL_URL", ""),
     "localhost",
@@ -34,7 +35,9 @@ ALLOWED_HOSTS = [
 ]
 
 CSRF_TRUSTED_ORIGINS = [
+    "https://lsu-skp-dosen.vercel.app",
     "https://automasi-skp-9yc9.vercel.app",
+    "https://" + os.environ.get("VERCEL_URL", ""),
 ]
 
 # Application definition
