@@ -21,24 +21,30 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-w12b3iqauppapy03@0l425w(*n%g06up7&y@su0g!+&xhmkfe#'
+SECRET_KEY = os.environ.get("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+DEBUG = os.environ.get("DEBUG", "False").lower() == "true"
 
 ALLOWED_HOSTS = [
     "lsu-skp-dosen.vercel.app",
     "automasi-skp-9yc9.vercel.app",
-    os.environ.get("VERCEL_URL", ""),
     "localhost",
     "127.0.0.1",
 ]
 
+if os.environ.get("VERCEL_URL"):
+    ALLOWED_HOSTS.append(os.environ["VERCEL_URL"])
+
 CSRF_TRUSTED_ORIGINS = [
     "https://lsu-skp-dosen.vercel.app",
     "https://automasi-skp-9yc9.vercel.app",
-    "https://" + os.environ.get("VERCEL_URL", ""),
 ]
+
+if os.environ.get("VERCEL_URL"):
+    CSRF_TRUSTED_ORIGINS.append(
+        "https://" + os.environ["VERCEL_URL"]
+    )
 
 # Application definition
 
@@ -87,12 +93,27 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+
+
+import dj_database_url
+import os
+
+if os.environ.get("DATABASE_URL"):
+    DATABASES = {
+        "default": dj_database_url.config(
+            conn_max_age=600,
+            ssl_require=True,
+        )
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
+
+
 
 
 # Password validation
