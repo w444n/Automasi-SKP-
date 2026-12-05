@@ -6,7 +6,9 @@ from io import BytesIO
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from docx import Document
 
@@ -558,6 +560,49 @@ class SKPIntegrationTestCase(TestCase):
         self.assertContains(resp_admin_index, 'navbar-skp')
         self.assertContains(resp_admin_index, '#7A0D23')
         self.assertContains(resp_admin_index, reverse('admin:skp_dosen_changelist'))
+
+    def test_dashboard_meringkas_jumlah_kegiatan_dalam_satu_query(self):
+        periode = PeriodeSKP.objects.get(dosen=self.dosen_b, tahun=2025)
+        periode.status = 'DIBUKA'
+        periode.save(update_fields=['status'])
+        for kategori, _ in KegiatanDosen.KATEGORI_CHOICES:
+            KegiatanDosen.objects.create(
+                dosen=self.dosen_b,
+                periode=periode,
+                kategori=kategori,
+                judul_kegiatan=f'Kegiatan {kategori}',
+            )
+        self.client.force_login(self.user_b)
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse('dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['jumlah_kegiatan'], 4)
+        self.assertEqual(
+            {item['kode']: item['jumlah'] for item in response.context['ringkasan']},
+            {kategori: 1 for kategori, _ in KegiatanDosen.KATEGORI_CHOICES},
+        )
+        activity_count_queries = [
+            query for query in queries
+            if 'COUNT(' in query['sql'].upper()
+            and 'SKP_KEGIATANDOSEN' in query['sql'].upper()
+        ]
+        self.assertEqual(len(activity_count_queries), 1)
+
+    def test_request_dashboard_tidak_menyimpan_ulang_session(self):
+        self.client.force_login(self.user_b)
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse('dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            any(
+                'UPDATE "DJANGO_SESSION"' in query['sql'].upper()
+                for query in queries
+            )
+        )
 
     def test_visibilitas_status_periode_dan_hapus_periode_oleh_admin(self):
         User.objects.create_superuser(

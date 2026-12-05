@@ -15,7 +15,7 @@ from django.contrib.auth import (
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -116,7 +116,7 @@ def login_dosen(request):
                 | (Q(nuptk=identifier) & ~Q(nuptk=''))
                 | (Q(nip=identifier) & ~Q(nip=''))
             )
-            .distinct()
+            [:2]
         )
 
         if len(matches) > 1:
@@ -218,20 +218,29 @@ def dashboard(request):
     if redirect_response:
         return redirect_response
 
-    periode_list = PeriodeSKP.objects.filter(
-        dosen=dosen,
-        status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
-    ).order_by('-tahun', 'tanggal_mulai')
+    periode_list = list(
+        PeriodeSKP.objects.filter(
+            dosen=dosen,
+            status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+        ).order_by('-tahun', 'tanggal_mulai')
+    )
     kegiatan_qs = KegiatanDosen.objects.filter(
         dosen=dosen,
         periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
     )
 
+    jumlah_kegiatan_per_kategori = kegiatan_qs.aggregate(
+        total=Count('pk'),
+        **{
+            f'jumlah_{kode.lower()}': Count('pk', filter=Q(kategori=kode))
+            for kode, _ in KegiatanDosen.KATEGORI_CHOICES
+        },
+    )
     ringkasan = [
         {
             'kode': kode,
             'nama': nama,
-            'jumlah': kegiatan_qs.filter(kategori=kode).count(),
+            'jumlah': jumlah_kegiatan_per_kategori[f'jumlah_{kode.lower()}'],
         }
         for kode, nama in KegiatanDosen.KATEGORI_CHOICES
     ]
@@ -240,12 +249,15 @@ def dashboard(request):
         'dosen': dosen,
         'periode_list': periode_list,
         'ringkasan': ringkasan,
-        'jumlah_kegiatan': kegiatan_qs.count(),
+        'jumlah_kegiatan': jumlah_kegiatan_per_kategori['total'],
         'jumlah_dokumen': DokumenSKP.objects.filter(
             dosen=dosen,
             periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
         ).count(),
-        'periode_utama': periode_list.filter(status='DIBUKA').first() or periode_list.first(),
+        'periode_utama': next(
+            (periode for periode in periode_list if periode.status == 'DIBUKA'),
+            periode_list[0] if periode_list else None,
+        ),
     }
     return render(request, 'skp/dashboard.html', context)
 
