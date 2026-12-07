@@ -2,69 +2,24 @@
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:'SKP Dosen Universitas Nusa Putra (Admin)' }}{% endblock %}
 
-{% block dark-mode-vars %}{% endblock %}
+{% block admin_head %}
+<script>
+try {
+    const u = sessionStorage.getItem('skpLoaderUntil');
+    if (u && parseInt(u, 10) > Date.now()) {
+        document.documentElement.classList.add('skp-loading-boot');
+    }
+} catch (e) {}
+</script>
+{% endblock %}
 
-{% block nav-sidebar %}{% endblock %}
-
-{% block extrastyle %}
-{{ block.super }}
+{% block admin_style %}
 <style>
-    :root,
-    html,
-    html[data-theme="light"],
-    html[data-theme="dark"],
-    html[data-theme="auto"] {
+    :root {
         --primary: #7A0D23;
         --secondary: #580818;
-        --accent: #F9DCE2;
-        --primary-fg: #FFFFFF;
-
         --body-fg: #1F2937;
         --body-bg: #F8F5F6;
-        --body-quiet-color: #4B5563;
-        --body-medium-color: #374151;
-        --body-loud-color: #111827;
-
-        --darkened-bg: #FFFFFF;
-        --selected-bg: #FDF2F4;
-        --selected-row: #FDF2F4;
-        --hairline-color: #EADFE2;
-        --border-color: #D9C8CD;
-
-        --header-bg: #580818;
-        --header-color: #FFFFFF;
-        --header-branding-color: #FFFFFF;
-        --header-link-color: #FFFFFF;
-
-        --breadcrumbs-bg: #FDF2F4;
-        --breadcrumbs-fg: #4B5563;
-        --breadcrumbs-link-fg: #7A0D23;
-
-        --link-fg: #7A0D23;
-        --link-hover-color: #580818;
-        --link-selected-fg: #580818;
-
-        --error-fg: #B91C1C;
-
-        --button-fg: #FFFFFF;
-        --button-bg: #7A0D23;
-        --button-hover-bg: #580818;
-        --default-button-bg: #7A0D23;
-        --default-button-hover-bg: #580818;
-        --close-button-bg: #6B7280;
-        --close-button-hover-bg: #4B5563;
-        --delete-button-bg: #DC2626;
-        --delete-button-hover-bg: #B91C1C;
-
-        --object-tools-fg: #FFFFFF;
-        --object-tools-bg: #7A0D23;
-        --object-tools-hover-bg: #580818;
-
-        --message-info-bg: #FDF2F4;
-        --message-success-bg: #DCFCE7;
-        --message-warning-bg: #FEF3C7;
-        --message-error-bg: #FEE2E2;
-
         color-scheme: light;
     }
 
@@ -75,8 +30,8 @@
     body {
         margin: 0;
         font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-        background-color: #F8F5F6 !important;
-        color: #1F2937 !important;
+        background-color: #F8F5F6;
+        color: #1F2937;
         font-size: 14px;
         line-height: 1.5;
     }
@@ -86,20 +41,16 @@
     .theme-toggle,
     #nav-sidebar,
     #toggle-nav-sidebar,
+    #changelist-filter,
     .related-widget-wrapper-link,
     label[for="searchbar"] img,
     img[src*="/static/admin/img/"] {
         display: none !important;
     }
 
-    .skip-to-content-link {
-        position: absolute;
-        left: -9999px;
-    }
-
     #header {
-        background: linear-gradient(135deg, #580818 0%, #7A0D23 100%) !important;
-        color: #FFFFFF !important;
+        background: linear-gradient(135deg, #580818 0%, #7A0D23 100%);
+        color: #FFFFFF;
         box-shadow: 0 2px 8px rgba(88, 8, 24, 0.14);
         padding: 14px 24px;
         display: flex;
@@ -109,10 +60,9 @@
         gap: 12px;
     }
 
-    #branding h1,
     #site-name a:link,
     #site-name a:visited {
-        color: #FFFFFF !important;
+        color: #FFFFFF;
         font-weight: 700;
         font-size: 1rem;
         text-decoration: none;
@@ -124,17 +74,21 @@
         align-items: center;
         gap: 8px;
         font-size: 0.875rem;
+        color: #FFFFFF;
     }
 
-    #user-tools,
     #user-tools a:link,
-    #user-tools a:visited,
-    #logout-form button {
-        color: #FFFFFF !important;
+    #user-tools a:visited {
+        color: #FFFFFF;
         text-decoration: none;
     }
 
+    #user-tools a:hover {
+        text-decoration: underline;
+    }
+
     #logout-form button {
+        color: #FFFFFF;
         background: transparent;
         border: 1px solid rgba(255, 255, 255, 0.65);
         border-radius: 6px;
@@ -159,8 +113,8 @@
     }
 
     .skp-admin-quicknav a {
-        color: #374151 !important;
-        text-decoration: none !important;
+        color: #374151;
+        text-decoration: none;
         font-weight: 500;
         font-size: 0.875rem;
         padding: 6px 12px;
@@ -171,39 +125,38 @@
 
     .skp-admin-quicknav a:hover {
         background-color: #FDF2F4;
-        color: #7A0D23 !important;
+        color: #7A0D23;
         border-color: #F2C9D2;
     }
 
     .skp-admin-quicknav a.is-active {
         background-color: #7A0D23;
-        color: #FFFFFF !important;
+        color: #FFFFFF;
         font-weight: 600;
     }
 
-    div.breadcrumbs,
-    nav[aria-label] .breadcrumbs {
+    ol.breadcrumbs {
         list-style: none;
         margin: 0;
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
-        background: #FDF2F4 !important;
-        color: #4B5563 !important;
+        background: #FDF2F4;
+        color: #4B5563;
         border-bottom: 1px solid #EADFE2;
         padding: 8px 24px;
         font-size: 0.825rem;
     }
 
-    .breadcrumbs li + li::before {
+    ol.breadcrumbs li + li::before {
         content: "› ";
         color: #9CA3AF;
         margin-right: 4px;
     }
 
-    .breadcrumbs a:link,
-    .breadcrumbs a:visited {
-        color: #7A0D23 !important;
+    ol.breadcrumbs a:link,
+    ol.breadcrumbs a:visited {
+        color: #7A0D23;
         font-weight: 600;
         text-decoration: none;
     }
@@ -223,18 +176,18 @@
         margin-bottom: 16px;
     }
 
-    #content h1,
-    #content h2,
-    #content h3,
     .titles h1 {
         color: #1F2937;
         font-weight: 700;
-        margin: 0 0 8px 0;
-    }
-
-    .titles h1 {
         font-size: 1.35rem;
         margin: 0;
+    }
+
+    .titles h2 {
+        color: #4B5563;
+        font-size: 0.95rem;
+        font-weight: 500;
+        margin: 4px 0 0 0;
     }
 
     .object-tools {
@@ -248,32 +201,25 @@
 
     .object-tools a {
         display: inline-block;
-        background: #7A0D23 !important;
-        color: #FFFFFF !important;
+        background: #7A0D23;
+        color: #FFFFFF;
         padding: 8px 14px;
         border-radius: 8px;
         font-weight: 600;
         font-size: 0.875rem;
-        text-decoration: none !important;
+        text-decoration: none;
     }
 
     .object-tools a:hover {
-        background: #580818 !important;
+        background: #580818;
     }
 
     #changelist {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 20px;
-        align-items: flex-start;
-        background: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
+        display: block;
     }
 
     .changelist-form-container {
-        flex: 1 1 700px;
-        min-width: 0;
+        width: 100%;
         background: #FFFFFF;
         border: 1px solid #EADFE2;
         border-radius: 12px;
@@ -281,86 +227,71 @@
         overflow: hidden;
     }
 
-    #changelist .results {
-        overflow-x: auto;
+    /* Bar pencarian di bagian atas, pojok kanan namun tidak terlalu mepet ke tepi */
+    #changelist #toolbar {
+        background: #FFFFFF;
+        border-bottom: 1px solid #EADFE2;
+        padding: 14px 36px 14px 16px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
     }
 
-    #changelist-filter {
-        flex: 0 0 240px;
-        width: 240px;
-        background-color: #FFFFFF !important;
-        color: #1F2937 !important;
-        border: 1px solid #EADFE2 !important;
-        border-radius: 12px;
-        box-shadow: 0 4px 16px rgba(88, 8, 24, 0.06);
-        overflow: hidden;
-        padding-bottom: 12px;
-    }
-
-    .module,
-    .submit-row,
-    .aligned {
-        background-color: #FFFFFF !important;
-        color: #1F2937 !important;
-        border: 1px solid #EADFE2 !important;
-        border-radius: 12px;
-        box-shadow: 0 4px 16px rgba(88, 8, 24, 0.06);
-    }
-
-    fieldset.module {
-        border: 1px solid #EADFE2 !important;
-        padding: 0;
-        margin: 0 0 20px 0;
-        overflow: hidden;
-    }
-
-    .module h2,
-    .module caption,
-    .inline-group h2,
-    #changelist-filter h2 {
-        background: #7A0D23 !important;
-        color: #FFFFFF !important;
-        font-weight: 600;
-        padding: 12px 16px;
+    #changelist-search {
         margin: 0;
-        font-size: 0.9rem;
     }
 
-    #changelist-filter details {
-        padding: 8px 14px 4px;
+    #changelist-search > div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
     }
 
-    #changelist-filter summary,
-    #changelist-filter h3 {
-        color: #374151 !important;
-        font-weight: 600;
-        cursor: pointer;
-        margin: 8px 0 6px;
-    }
-
-    #changelist-filter ul {
-        list-style: none;
-        margin: 0 0 8px 0;
-        padding: 0 14px;
-    }
-
-    #changelist-filter details ul {
-        padding: 0;
-    }
-
-    #changelist-filter li {
-        margin: 4px 0;
-    }
-
-    #changelist-filter li a {
-        color: #374151 !important;
-        text-decoration: none !important;
+    #changelist-search #searchbar {
+        width: 280px;
+        max-width: 100%;
+        padding: 8px 12px;
+        border: 1px solid #D1D5DB;
+        border-radius: 8px;
+        background: #FFFFFF;
+        color: #1F2937;
         font-size: 0.875rem;
     }
 
-    #changelist-filter li.selected a {
-        color: #7A0D23 !important;
-        font-weight: 700;
+    #changelist-search .small.quiet {
+        color: #6B7280;
+        font-size: 0.8rem;
+        margin-left: 4px;
+    }
+
+    #changelist .actions {
+        background: #FCF9FA;
+        color: #1F2937;
+        border-bottom: 1px solid #EADFE2;
+        padding: 10px 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.875rem;
+    }
+
+    #changelist .actions label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 500;
+    }
+
+    #changelist .actions .action-counter {
+        color: #6B7280;
+        font-size: 0.82rem;
+    }
+
+    #changelist .results {
+        overflow-x: auto;
     }
 
     #result_list {
@@ -368,51 +299,49 @@
         border-collapse: collapse;
     }
 
-    table thead th,
     #result_list thead th {
-        background: #F8F9FA !important;
-        color: #1F2937 !important;
-        border-bottom: 2px solid #EADFE2 !important;
-        padding: 12px 14px !important;
+        background: #F8F9FA;
+        color: #1F2937;
+        border-bottom: 2px solid #EADFE2;
+        padding: 12px 14px;
         text-align: left;
         font-weight: 600;
         font-size: 0.85rem;
         white-space: nowrap;
     }
 
-    table thead th a:link,
-    table thead th a:visited {
-        color: #1F2937 !important;
+    #result_list thead th a:link,
+    #result_list thead th a:visited {
+        color: #1F2937;
         text-decoration: none;
     }
 
-    table tbody td,
-    table tbody th,
     #result_list tbody td,
     #result_list tbody th {
-        background-color: #FFFFFF !important;
-        color: #1F2937 !important;
-        border-bottom: 1px solid #F1E8EA !important;
-        padding: 12px 14px !important;
+        background-color: #FFFFFF;
+        color: #1F2937;
+        border-bottom: 1px solid #F1E8EA;
+        padding: 12px 14px;
         vertical-align: middle;
         text-align: left;
+        font-weight: 400;
     }
 
     #result_list tbody tr:nth-child(even) td,
     #result_list tbody tr:nth-child(even) th {
-        background-color: #FCF9FA !important;
+        background-color: #FCF9FA;
     }
 
     #result_list tbody tr:hover td,
     #result_list tbody tr:hover th {
-        background-color: #FDF2F4 !important;
+        background-color: #FDF2F4;
     }
 
     #result_list tbody th a:link,
     #result_list tbody th a:visited,
     #result_list tbody td a:link,
     #result_list tbody td a:visited {
-        color: #7A0D23 !important;
+        color: #7A0D23;
         font-weight: 600;
         text-decoration: none;
     }
@@ -420,6 +349,36 @@
     #result_list tbody th a:hover,
     #result_list tbody td a:hover {
         text-decoration: underline;
+    }
+
+    #changelist .paginator {
+        background: #FFFFFF;
+        color: #4B5563;
+        border-top: 1px solid #EADFE2;
+        padding: 12px 16px;
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.85rem;
+    }
+
+    #changelist .paginator a {
+        color: #7A0D23;
+        font-weight: 600;
+        text-decoration: none;
+        padding: 3px 9px;
+        border: 1px solid #EADFE2;
+        border-radius: 6px;
+    }
+
+    #changelist .paginator .this-page {
+        background: #7A0D23;
+        color: #FFFFFF;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 6px;
     }
 
     .skp-badge {
@@ -450,44 +409,31 @@
         border: 1px solid #F2C9D2;
     }
 
-    #changelist .actions,
-    #changelist #toolbar {
-        background: #FFFFFF !important;
-        color: #1F2937 !important;
-        border-bottom: 1px solid #EADFE2 !important;
-        padding: 12px 16px;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px;
+    fieldset.module,
+    .submit-row {
+        background-color: #FFFFFF;
+        color: #1F2937;
+        border: 1px solid #EADFE2;
+        border-radius: 12px;
+        box-shadow: 0 4px 16px rgba(88, 8, 24, 0.06);
+        margin: 0 0 20px 0;
+        padding: 0;
+        overflow: visible;
     }
 
-    #changelist-search > div {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px;
-    }
-
-    #changelist .paginator {
-        background: #FFFFFF !important;
-        color: #4B5563 !important;
-        border-top: 1px solid #EADFE2 !important;
+    .module h2 {
+        background: #7A0D23;
+        color: #FFFFFF;
+        font-weight: 600;
         padding: 12px 16px;
         margin: 0;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px;
+        font-size: 0.9rem;
+        border-radius: 11px 11px 0 0;
     }
 
-    #changelist .paginator a {
-        color: #7A0D23;
-        font-weight: 600;
-        text-decoration: none;
-        padding: 2px 8px;
-        border: 1px solid #EADFE2;
-        border-radius: 6px;
+    fieldset.collapse details summary {
+        list-style: none;
+        cursor: pointer;
     }
 
     .form-row {
@@ -495,43 +441,36 @@
         border-bottom: 1px solid #F3EAEC;
     }
 
-    .form-row > div {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
+    .form-row:last-child {
+        border-bottom: none;
     }
 
+    .form-row > div,
     .form-row .flex-container {
         display: flex;
         flex-direction: column;
         gap: 6px;
     }
 
+    .form-row .checkbox-row,
+    .form-row div.checkbox-row {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+    }
+
     .form-row label,
-    .aligned label,
     .readonly {
-        color: #1F2937 !important;
+        color: #1F2937;
         font-weight: 600;
+        font-size: 0.875rem;
     }
 
     .help,
     p.help {
-        color: #4B5563 !important;
-        font-size: 0.82rem;
-        margin: 4px 0 0 0;
-    }
-
-    .skp-select-filter {
-        display: block;
-        width: 100%;
-        max-width: 520px;
-        margin-bottom: 6px;
-        background-color: #FDF2F4 !important;
-        border: 1px solid #F2C9D2 !important;
-        border-radius: 8px;
-        padding: 7px 12px;
-        font-size: 0.875rem;
-        color: #1F2937 !important;
+        color: #6B7280;
+        font-size: 0.8rem;
+        margin: 2px 0 0 0;
     }
 
     input[type="text"],
@@ -541,17 +480,16 @@
     input[type="number"],
     input[type="date"],
     textarea,
-    select,
-    .vTextField,
-    .vDateField {
-        background-color: #FFFFFF !important;
-        color: #1F2937 !important;
-        border: 1px solid #D1D5DB !important;
+    select {
+        background-color: #FFFFFF;
+        color: #1F2937;
+        border: 1px solid #D1D5DB;
         border-radius: 8px;
         padding: 8px 12px;
         font-size: 0.9rem;
         max-width: 520px;
         width: 100%;
+        font-family: inherit;
     }
 
     #changelist input[type="text"],
@@ -570,9 +508,110 @@
     input:focus,
     textarea:focus,
     select:focus {
-        border-color: #9E1B32 !important;
+        border-color: #9E1B32;
         outline: 0;
         box-shadow: 0 0 0 3px rgba(122, 13, 35, 0.16);
+    }
+
+    /* Searchable Combobox modern (dropdown sugesti langsung muncul saat mengetik/klik) */
+    .skp-combobox {
+        position: relative;
+        max-width: 520px;
+        width: 100%;
+    }
+
+    .skp-combobox-input-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .skp-combobox-input {
+        width: 100%;
+        padding: 9px 64px 9px 12px !important;
+        border: 1px solid #D1D5DB;
+        border-radius: 8px;
+        background: #FFFFFF;
+        color: #1F2937;
+        font-size: 0.9rem;
+    }
+
+    .skp-combobox-clear {
+        position: absolute;
+        right: 30px;
+        background: transparent;
+        border: none;
+        color: #6B7280;
+        font-size: 1rem;
+        cursor: pointer;
+        padding: 2px 6px;
+        display: none;
+    }
+
+    .skp-combobox-clear.is-visible {
+        display: inline-block;
+    }
+
+    .skp-combobox-clear:hover {
+        color: #7A0D23;
+    }
+
+    .skp-combobox-arrow {
+        position: absolute;
+        right: 12px;
+        color: #6B7280;
+        pointer-events: none;
+        font-size: 0.78rem;
+    }
+
+    .skp-combobox-menu {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        z-index: 200;
+        background: #FFFFFF;
+        border: 1px solid #EADFE2;
+        border-radius: 10px;
+        box-shadow: 0 10px 26px rgba(88, 8, 24, 0.14);
+        max-height: 240px;
+        overflow-y: auto;
+        display: none;
+    }
+
+    .skp-combobox-menu.is-open {
+        display: block;
+    }
+
+    .skp-combobox-item {
+        padding: 9px 12px;
+        cursor: pointer;
+        font-size: 0.875rem;
+        color: #1F2937;
+        border-bottom: 1px solid #F8F3F4;
+    }
+
+    .skp-combobox-item:last-child {
+        border-bottom: none;
+    }
+
+    .skp-combobox-item:hover,
+    .skp-combobox-item.is-highlighted {
+        background: #FDF2F4;
+        color: #7A0D23;
+    }
+
+    .skp-combobox-item.is-selected {
+        background: #7A0D23;
+        color: #FFFFFF;
+        font-weight: 600;
+    }
+
+    .skp-combobox-empty {
+        padding: 10px 12px;
+        color: #6B7280;
+        font-size: 0.85rem;
+        text-align: center;
     }
 
     .button,
@@ -581,21 +620,22 @@
     input[type=button],
     .submit-row input,
     a.button {
-        background-color: #7A0D23 !important;
+        background-color: #7A0D23;
         border: none;
         border-radius: 8px;
         padding: 8px 16px;
         font-weight: 600;
         font-size: 0.875rem;
-        color: #FFFFFF !important;
+        color: #FFFFFF;
         cursor: pointer;
-        text-decoration: none !important;
+        text-decoration: none;
+        width: auto;
     }
 
     .button:hover,
     input[type=submit]:hover,
     .submit-row input:hover {
-        background-color: #580818 !important;
+        background-color: #580818;
     }
 
     .submit-row {
@@ -607,12 +647,12 @@
     }
 
     .submit-row a.deletelink {
-        background-color: #DC2626 !important;
-        color: #FFFFFF !important;
+        background-color: #DC2626;
+        color: #FFFFFF;
         border-radius: 8px;
         padding: 8px 16px;
         font-weight: 600;
-        text-decoration: none !important;
+        text-decoration: none;
         margin-left: auto;
     }
 
@@ -644,7 +684,7 @@
     }
 
     ul.messagelist li {
-        color: #1F2937 !important;
+        color: #1F2937;
         background: #FDF2F4;
         padding: 10px 14px;
         margin-bottom: 8px;
@@ -655,17 +695,17 @@
     ul.messagelist li.success {
         background: #DCFCE7;
         border-color: #BBF7D0;
-        color: #166534 !important;
+        color: #166534;
     }
 
     ul.messagelist li.error {
         background: #FEE2E2;
         border-color: #FECACA;
-        color: #991B1B !important;
+        color: #991B1B;
     }
 
     body.login {
-        background-color: #F8F5F6 !important;
+        background-color: #F8F5F6;
         min-height: 100vh;
         display: flex;
         align-items: center;
@@ -678,8 +718,8 @@
         max-width: 420px;
         border-radius: 12px;
         border: 1px solid #EADFE2;
-        background-color: #FFFFFF !important;
-        color: #1F2937 !important;
+        background-color: #FFFFFF;
+        color: #1F2937;
         box-shadow: 0 4px 16px rgba(88, 8, 24, 0.08);
         overflow: hidden;
     }
@@ -688,27 +728,21 @@
         padding: 20px;
     }
 
-    body.login #content-main,
     body.login .form-row {
-        background: #FFFFFF !important;
-        color: #1F2937 !important;
         border-bottom: none;
         padding: 8px 0;
     }
 
     body.login .submit-row {
-        box-shadow: none !important;
-        border: none !important;
-        border-radius: 0;
-        background: #FFFFFF !important;
+        box-shadow: none;
+        border: none;
         padding: 12px 0 0;
+        margin: 0;
     }
 
     body.login .submit-row input[type=submit] {
         width: 100%;
         padding: 10px 16px;
-        font-weight: 600;
-        background: #7A0D23 !important;
     }
 
     .skp-page-loader {
@@ -742,18 +776,6 @@
         }
     }
 </style>
-{% endblock %}
-
-{% block extrahead %}
-{{ block.super }}
-<script>
-try {
-    const u = sessionStorage.getItem('skpLoaderUntil');
-    if (u && parseInt(u, 10) > Date.now()) {
-        document.documentElement.classList.add('skp-loading-boot');
-    }
-} catch (e) {}
-</script>
 {% endblock %}
 
 {% block branding %}
@@ -793,9 +815,6 @@ try {
 
 {% block extrabody %}
 {{ block.super }}
-<div id="skpPageLoader" class="skp-page-loader" aria-hidden="true">
-    <div class="skp-spinner" role="status" aria-label="Memuat"></div>
-</div>
 <script>
 (function () {
     const LOGIN_LOGOUT_DELAY_MS = 1500;
@@ -895,34 +914,178 @@ try {
         saveUntil(duration);
     });
 
-    // Tambahkan kotak pencarian cepat di atas dropdown panjang (misal pilih Dosen pada Periode SKP)
-    document.querySelectorAll('form select:not([multiple])').forEach(function (selectEl) {
-        if (selectEl.closest('#changelist') || selectEl.options.length < 10) return;
-        const allOptions = Array.from(selectEl.options).map(function (opt) {
-            return { value: opt.value, text: opt.text, selected: opt.selected };
-        });
-        const searchInput = document.createElement('input');
-        searchInput.type = 'text';
-        searchInput.className = 'skp-select-filter';
-        searchInput.placeholder = 'Ketik nama / NIP / NIDN untuk menyaring pilihan...';
-        searchInput.setAttribute('aria-label', 'Saring pilihan dropdown');
-        selectEl.parentNode.insertBefore(searchInput, selectEl);
+    // Placeholder ramah untuk kotak pencarian atas kanan
+    const searchInput = document.getElementById('searchbar');
+    if (searchInput && !searchInput.placeholder) {
+        searchInput.placeholder = 'Cari data...';
+    }
 
-        searchInput.addEventListener('input', function () {
-            const keyword = searchInput.value.trim().toLowerCase();
-            const currentVal = selectEl.value;
-            selectEl.innerHTML = '';
-            allOptions.forEach(function (item) {
-                if (!keyword || item.value === '' || item.text.toLowerCase().indexOf(keyword) !== -1) {
-                    const opt = document.createElement('option');
-                    opt.value = item.value;
-                    opt.textContent = item.text;
-                    if (item.value === currentVal) {
-                        opt.selected = true;
-                    }
-                    selectEl.appendChild(opt);
-                }
+    // Checkbox pilih semua pada tabel admin secara mandiri
+    const toggleAll = document.getElementById('action-toggle');
+    if (toggleAll) {
+        toggleAll.addEventListener('change', function () {
+            document.querySelectorAll('input.action-select').forEach(function (cb) {
+                cb.checked = toggleAll.checked;
             });
+        });
+    }
+
+    // Ubah dropdown panjang menjadi searchable combobox (sugesti langsung muncul saat diketik/diklik)
+    document.querySelectorAll('form select:not([multiple])').forEach(function (selectEl) {
+        if (selectEl.closest('#changelist') || selectEl.options.length < 6) return;
+
+        const items = Array.from(selectEl.options)
+            .filter(function (opt) { return opt.value !== ''; })
+            .map(function (opt) { return { value: opt.value, text: opt.text }; });
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'skp-combobox';
+
+        const inputWrap = document.createElement('div');
+        inputWrap.className = 'skp-combobox-input-wrap';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'skp-combobox-input';
+        input.autocomplete = 'off';
+        input.placeholder = 'Ketik nama / NIP / NIDN untuk memilih...';
+
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'skp-combobox-clear';
+        clearBtn.innerHTML = '&times;';
+        clearBtn.title = 'Hapus pilihan';
+
+        const arrow = document.createElement('span');
+        arrow.className = 'skp-combobox-arrow';
+        arrow.textContent = '▾';
+
+        const menu = document.createElement('div');
+        menu.className = 'skp-combobox-menu';
+
+        inputWrap.appendChild(input);
+        inputWrap.appendChild(clearBtn);
+        inputWrap.appendChild(arrow);
+        wrapper.appendChild(inputWrap);
+        wrapper.appendChild(menu);
+
+        selectEl.style.display = 'none';
+        selectEl.parentNode.insertBefore(wrapper, selectEl);
+
+        let highlightIdx = -1;
+        let filtered = [];
+
+        function syncFromSelect() {
+            const selectedOpt = selectEl.options[selectEl.selectedIndex];
+            if (selectedOpt && selectedOpt.value !== '') {
+                input.value = selectedOpt.text;
+                clearBtn.classList.add('is-visible');
+            } else {
+                input.value = '';
+                clearBtn.classList.remove('is-visible');
+            }
+        }
+
+        function renderMenu(keyword) {
+            const q = (keyword || '').trim().toLowerCase();
+            filtered = items.filter(function (it) {
+                return !q || it.text.toLowerCase().indexOf(q) !== -1;
+            }).slice(0, 60);
+            highlightIdx = -1;
+            menu.innerHTML = '';
+
+            if (filtered.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'skp-combobox-empty';
+                empty.textContent = 'Data tidak ditemukan';
+                menu.appendChild(empty);
+                return;
+            }
+
+            filtered.forEach(function (it, idx) {
+                const row = document.createElement('div');
+                row.className = 'skp-combobox-item' + (it.value === selectEl.value ? ' is-selected' : '');
+                row.textContent = it.text;
+                row.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    selectItem(it);
+                });
+                row.dataset.idx = String(idx);
+                menu.appendChild(row);
+            });
+        }
+
+        function openMenu(keyword) {
+            renderMenu(keyword);
+            menu.classList.add('is-open');
+        }
+
+        function closeMenu() {
+            menu.classList.remove('is-open');
+            highlightIdx = -1;
+        }
+
+        function selectItem(it) {
+            selectEl.value = it.value;
+            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+            input.value = it.text;
+            clearBtn.classList.add('is-visible');
+            closeMenu();
+        }
+
+        syncFromSelect();
+
+        input.addEventListener('focus', function () {
+            openMenu(input.value === (selectEl.options[selectEl.selectedIndex] ? selectEl.options[selectEl.selectedIndex].text : '') ? '' : input.value);
+        });
+
+        input.addEventListener('input', function () {
+            if (!input.value.trim()) {
+                selectEl.value = '';
+                clearBtn.classList.remove('is-visible');
+            }
+            openMenu(input.value);
+        });
+
+        input.addEventListener('keydown', function (e) {
+            const rows = menu.querySelectorAll('.skp-combobox-item');
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!menu.classList.contains('is-open')) openMenu(input.value);
+                highlightIdx = Math.min(highlightIdx + 1, rows.length - 1);
+                rows.forEach(function (r, i) { r.classList.toggle('is-highlighted', i === highlightIdx); });
+                if (rows[highlightIdx]) rows[highlightIdx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                highlightIdx = Math.max(highlightIdx - 1, 0);
+                rows.forEach(function (r, i) { r.classList.toggle('is-highlighted', i === highlightIdx); });
+                if (rows[highlightIdx]) rows[highlightIdx].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter' && menu.classList.contains('is-open')) {
+                if (highlightIdx >= 0 && filtered[highlightIdx]) {
+                    e.preventDefault();
+                    selectItem(filtered[highlightIdx]);
+                } else if (filtered.length === 1) {
+                    e.preventDefault();
+                    selectItem(filtered[0]);
+                }
+            } else if (e.key === 'Escape') {
+                closeMenu();
+            }
+        });
+
+        clearBtn.addEventListener('click', function () {
+            selectEl.value = '';
+            input.value = '';
+            clearBtn.classList.remove('is-visible');
+            input.focus();
+            openMenu('');
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!wrapper.contains(e.target)) {
+                closeMenu();
+                syncFromSelect();
+            }
         });
     });
 })();

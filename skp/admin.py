@@ -51,11 +51,7 @@ class DosenAdmin(admin.ModelAdmin):
         'nuptk',
         'email',
     )
-    list_filter = (
-        'aktif',
-        'homebase_prodi',
-        'jabatan_fungsional',
-    )
+    list_filter = ()
     fieldsets = (
         ('Identitas Dosen', {
             'fields': ('nama_lengkap', 'nip', 'nidn', 'nuptk', 'email'),
@@ -107,10 +103,7 @@ class PeriodeSKPAdmin(admin.ModelAdmin):
         'dosen__nip',
         'dosen__nidn',
     )
-    list_filter = (
-        'status',
-        'tahun',
-    )
+    list_filter = ()
     fieldsets = (
         ('Informasi Periode', {
             'fields': ('dosen', 'nama_periode', 'tahun'),
@@ -170,11 +163,7 @@ class KegiatanDosenAdmin(admin.ModelAdmin):
         'dosen__nidn',
         'dosen__nuptk',
     )
-    list_filter = (
-        'kategori',
-        'kelompok_hasil',
-        'periode__tahun',
-    )
+    list_filter = ()
     fieldsets = (
         ('Informasi Utama', {
             'fields': ('dosen', 'periode', 'kategori', 'kelompok_hasil', 'judul_kegiatan'),
@@ -232,7 +221,7 @@ class PejabatPenilaiSKPAdmin(admin.ModelAdmin):
         'jabatan',
         'unit_kerja',
     )
-    list_filter = ('aktif',)
+    list_filter = ()
     fieldsets = (
         ('Identitas Pejabat Penilai', {
             'fields': ('nama_lengkap', 'nip', 'nidn'),
@@ -277,7 +266,7 @@ class DokumenSKPAdmin(admin.ModelAdmin):
         'dosen__nidn',
         'periode__nama_periode',
     )
-    list_filter = ('periode__tahun',)
+    list_filter = ()
     readonly_fields = ('dibuat_pada',)
     ordering = ('-dibuat_pada',)
     list_per_page = 25
@@ -307,7 +296,7 @@ class CustomUserAdmin(BaseUserAdmin):
         'peran_badge',
         'status_aktif_badge',
     )
-    list_filter = ('is_staff', 'is_active')
+    list_filter = ()
     list_per_page = 25
     show_full_result_count = False
 

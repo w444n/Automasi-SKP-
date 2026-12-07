@@ -583,12 +583,15 @@ class SKPIntegrationTestCase(TestCase):
         self.assertLessEqual(len(summary_count_queries), 2)
 
         # Halaman kelola data admin memuat quicknav ramah pengguna, badge teks (tanpa icon-yes.svg),
-        # dan form Tambah Periode SKP dengan dropdown dosen native + input tanggal custom
+        # tanpa filter sidebar, tanpa request static 404, serta combobox modern untuk Periode SKP
         resp_admin_dosen = self.client.get(reverse('admin:skp_dosen_changelist'))
         self.assertEqual(resp_admin_dosen.status_code, 200)
         self.assertContains(resp_admin_dosen, 'skp-admin-quicknav')
         self.assertContains(resp_admin_dosen, 'skp-badge-success')
         self.assertNotContains(resp_admin_dosen, 'icon-yes.svg')
+        self.assertNotContains(resp_admin_dosen, 'id="changelist-filter"')
+        self.assertNotContains(resp_admin_dosen, '/static/admin/css/')
+        self.assertNotContains(resp_admin_dosen, '/static/admin/js/')
         self.assertContains(resp_admin_dosen, 'LOGIN_LOGOUT_DELAY_MS = 1500')
         self.assertContains(resp_admin_dosen, 'ACTION_DELAY_MS = 500')
 
@@ -596,12 +599,15 @@ class SKPIntegrationTestCase(TestCase):
         self.assertEqual(resp_admin_user.status_code, 200)
         self.assertContains(resp_admin_user, 'skp-badge-maroon')
         self.assertNotContains(resp_admin_user, 'icon-yes.svg')
+        self.assertNotContains(resp_admin_user, 'id="changelist-filter"')
 
         resp_periode_add = self.client.get(reverse('admin:skp_periodeskp_add'))
         self.assertEqual(resp_periode_add.status_code, 200)
         self.assertContains(resp_periode_add, self.dosen_a.nama_lengkap)
         self.assertContains(resp_periode_add, 'type="date"')
+        self.assertContains(resp_periode_add, 'skp-combobox')
         self.assertNotContains(resp_periode_add, 'admin-autocomplete')
+        self.assertNotContains(resp_periode_add, '/static/admin/js/')
 
         # Tambah periode SKP custom untuk dosen_a melalui halaman admin
         resp_periode_create = self.client.post(
