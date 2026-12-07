@@ -170,7 +170,7 @@ MAILERS = {
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# Cloudinary untuk penyimpanan dokumen dan file media
+# Cloudinary untuk penyimpanan dokumen dan file media (fallback ke lokal bila env belum diatur)
 CLOUDINARY_STORAGE = {
     'CLOUD_NAME': os.environ.get('CLOUDINARY_CLOUD_NAME'),
     'API_KEY': os.environ.get('CLOUDINARY_API_KEY'),
@@ -178,9 +178,18 @@ CLOUDINARY_STORAGE = {
     'SECURE': True,
 }
 
+_USE_CLOUDINARY = all(
+    os.environ.get(key)
+    for key in ('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET')
+)
+
 STORAGES = {
     'default': {
-        'BACKEND': 'cloudinary_storage.storage.RawMediaCloudinaryStorage',
+        'BACKEND': (
+            'cloudinary_storage.storage.RawMediaCloudinaryStorage'
+            if _USE_CLOUDINARY
+            else 'django.core.files.storage.FileSystemStorage'
+        ),
     },
     'staticfiles': {
         'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',

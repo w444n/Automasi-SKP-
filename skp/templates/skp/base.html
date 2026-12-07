@@ -125,19 +125,19 @@
             display: none;
             align-items: center;
             justify-content: center;
-            background: rgba(248, 245, 246, 0.55);
-            backdrop-filter: blur(1px);
+            background: rgba(248, 245, 246, 0.65);
+            backdrop-filter: blur(1.5px);
         }
         .skp-page-loader.is-active {
             display: flex;
         }
         .skp-spinner {
-            width: 34px;
-            height: 34px;
+            width: 36px;
+            height: 36px;
             border: 3px solid rgba(122, 13, 35, 0.2);
             border-top-color: var(--skp-maroon);
             border-radius: 50%;
-            animation: skp-spin 0.6s linear infinite;
+            animation: skp-spin 0.65s linear infinite;
         }
         @keyframes skp-spin {
             to {
@@ -148,6 +148,21 @@
     {% block extra_css %}{% endblock %}
 </head>
 <body>
+    <div id="skpPageLoader" class="skp-page-loader" aria-hidden="true">
+        <div class="skp-spinner" role="status" aria-label="Memuat"></div>
+    </div>
+    <script>
+    (function () {
+        const loader = document.getElementById('skpPageLoader');
+        if (!loader) return;
+        try {
+            const rawUntil = sessionStorage.getItem('skpLoaderUntil');
+            if (rawUntil && parseInt(rawUntil, 10) > Date.now()) {
+                loader.classList.add('is-active');
+            }
+        } catch (e) {}
+    })();
+    </script>
     <nav class="navbar navbar-expand-lg navbar-dark navbar-skp shadow-sm">
         <div class="container">
             <a class="navbar-brand fw-bold" href="{% block brand_href %}{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}{% endblock %}">
@@ -175,7 +190,7 @@
                                 </li>
                             {% endif %}
                             <li class="nav-item ms-lg-2">
-                                <form method="post" action="{% url 'logout' %}" class="d-inline">
+                                <form method="post" action="{% url 'logout' %}" class="d-inline" data-loader-type="auth">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-outline-light btn-sm">Keluar</button>
                                 </form>
@@ -204,26 +219,71 @@
         <small>Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra</small>
     </footer>
 
-    <div id="skpPageLoader" class="skp-page-loader" aria-hidden="true">
-        <div class="skp-spinner" role="status" aria-label="Memuat"></div>
-    </div>
-
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
     (function () {
-        const LOADING_DELAY_MS = 50;
+        const LOGIN_LOGOUT_DELAY_MS = 1500;
+        const ACTION_DELAY_MS = 500;
+        const STORAGE_KEY = 'skpLoaderUntil';
         const loader = document.getElementById('skpPageLoader');
         if (!loader) return;
 
+        let hideTimer = null;
+
         function showLoader() {
+            if (hideTimer) {
+                clearTimeout(hideTimer);
+                hideTimer = null;
+            }
             loader.classList.add('is-active');
         }
 
         function hideLoader() {
+            if (hideTimer) {
+                clearTimeout(hideTimer);
+                hideTimer = null;
+            }
             loader.classList.remove('is-active');
+            try {
+                sessionStorage.removeItem(STORAGE_KEY);
+            } catch (e) {}
         }
 
-        window.addEventListener('pageshow', hideLoader);
+        function saveUntil(ms) {
+            try {
+                sessionStorage.setItem(STORAGE_KEY, String(Date.now() + ms));
+            } catch (e) {}
+        }
+
+        // Lanjutkan spinner dari perpindahan sebelumnya hingga tepat durasi target tercapai.
+        try {
+            const rawUntil = sessionStorage.getItem(STORAGE_KEY);
+            if (rawUntil) {
+                const remaining = parseInt(rawUntil, 10) - Date.now();
+                if (remaining > 0) {
+                    showLoader();
+                    hideTimer = setTimeout(hideLoader, Math.min(remaining, LOGIN_LOGOUT_DELAY_MS));
+                } else {
+                    hideLoader();
+                }
+            }
+        } catch (e) {}
+
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) {
+                hideLoader();
+                document.querySelectorAll('form[data-skp-submitting]').forEach(function (f) {
+                    delete f.dataset.skpSubmitting;
+                });
+            }
+        });
+
+        function isAuthForm(form) {
+            if (form.dataset.loaderType === 'auth') return true;
+            const action = (form.getAttribute('action') || '').toLowerCase();
+            if (action.indexOf('/logout') !== -1 || action.indexOf('/login') !== -1) return true;
+            return window.location.pathname === '/' && (!action || action === '/');
+        }
 
         document.addEventListener('click', function (event) {
             if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -237,20 +297,19 @@
                 href.startsWith('#') ||
                 href.startsWith('javascript:') ||
                 link.hasAttribute('download') ||
+                link.hasAttribute('data-bs-toggle') ||
                 (link.target && link.target !== '_self') ||
                 link.origin !== window.location.origin
             ) {
                 return;
             }
             const isDownloadLink = href.indexOf('/unduh/') !== -1;
-            event.preventDefault();
             showLoader();
-            setTimeout(function () {
-                window.location.href = link.href;
-                if (isDownloadLink) {
-                    setTimeout(hideLoader, 700);
-                }
-            }, LOADING_DELAY_MS);
+            if (isDownloadLink) {
+                hideTimer = setTimeout(hideLoader, ACTION_DELAY_MS);
+            } else {
+                saveUntil(ACTION_DELAY_MS);
+            }
         });
 
         document.addEventListener('submit', function (event) {
@@ -258,28 +317,20 @@
             const form = event.target;
             if (!form || form.tagName !== 'FORM' || form.dataset.skpSubmitting === '1') return;
 
-            const action = form.getAttribute('action') || '';
+            const action = (form.getAttribute('action') || '').toLowerCase();
             const isDownloadForm = action.indexOf('/generate/') !== -1;
 
-            event.preventDefault();
             form.dataset.skpSubmitting = '1';
-            if (event.submitter && event.submitter.name) {
-                const hidden = document.createElement('input');
-                hidden.type = 'hidden';
-                hidden.name = event.submitter.name;
-                hidden.value = event.submitter.value;
-                form.appendChild(hidden);
-            }
             showLoader();
-            setTimeout(function () {
-                HTMLFormElement.prototype.submit.call(form);
-                if (isDownloadForm) {
-                    setTimeout(function () {
-                        delete form.dataset.skpSubmitting;
-                        hideLoader();
-                    }, 700);
-                }
-            }, LOADING_DELAY_MS);
+            if (isDownloadForm) {
+                hideTimer = setTimeout(function () {
+                    delete form.dataset.skpSubmitting;
+                    hideLoader();
+                }, ACTION_DELAY_MS);
+            } else {
+                const duration = isAuthForm(form) ? LOGIN_LOGOUT_DELAY_MS : ACTION_DELAY_MS;
+                saveUntil(duration);
+            }
         });
     })();
     </script>

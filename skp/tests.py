@@ -26,7 +26,17 @@ User = get_user_model()
 class SKPIntegrationTestCase(TestCase):
     def setUp(self):
         self.temp_media = tempfile.mkdtemp()
-        self.media_override = override_settings(MEDIA_ROOT=self.temp_media)
+        self.media_override = override_settings(
+            MEDIA_ROOT=self.temp_media,
+            STORAGES={
+                'default': {
+                    'BACKEND': 'django.core.files.storage.FileSystemStorage',
+                },
+                'staticfiles': {
+                    'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+                },
+            },
+        )
         self.media_override.enable()
 
         self.user_a = User.objects.create_user(
@@ -550,7 +560,9 @@ class SKPIntegrationTestCase(TestCase):
             {'username': 'admin_tampilan', 'password': 'AdminPassword#2026', 'next': '/admin/'},
         )
 
-        resp_admin_index = self.client.get(reverse('admin:index'))
+        with CaptureQueriesContext(connection) as queries:
+            resp_admin_index = self.client.get(reverse('admin:index'))
+
         self.assertEqual(resp_admin_index.status_code, 200)
         self.assertContains(resp_admin_index, 'Dashboard Admin')
         self.assertContains(resp_admin_index, 'card-skp')
@@ -559,7 +571,23 @@ class SKPIntegrationTestCase(TestCase):
         self.assertContains(resp_admin_index, 'Aktivitas Terbaru')
         self.assertContains(resp_admin_index, 'navbar-skp')
         self.assertContains(resp_admin_index, '#7A0D23')
+        self.assertContains(resp_admin_index, 'LOGIN_LOGOUT_DELAY_MS = 1500')
+        self.assertContains(resp_admin_index, 'ACTION_DELAY_MS = 500')
+        self.assertContains(resp_admin_index, 'data-loader-type="auth"')
         self.assertContains(resp_admin_index, reverse('admin:skp_dosen_changelist'))
+
+        # Ringkasan statistik admin harus diringkas dalam 1 query agregasi
+        summary_count_queries = [
+            q for q in queries if 'COUNT(*)' in q['sql'].upper()
+        ]
+        self.assertLessEqual(len(summary_count_queries), 2)
+
+        # Halaman kelola data admin memuat quicknav ramah pengguna & konfigurasi loader 1.5s / 0.5s
+        resp_admin_dosen = self.client.get(reverse('admin:skp_dosen_changelist'))
+        self.assertEqual(resp_admin_dosen.status_code, 200)
+        self.assertContains(resp_admin_dosen, 'skp-admin-quicknav')
+        self.assertContains(resp_admin_dosen, 'LOGIN_LOGOUT_DELAY_MS = 1500')
+        self.assertContains(resp_admin_dosen, 'ACTION_DELAY_MS = 500')
 
     def test_dashboard_meringkas_jumlah_kegiatan_dalam_satu_query(self):
         periode = PeriodeSKP.objects.get(dosen=self.dosen_b, tahun=2025)

@@ -16,18 +16,13 @@ admin.site.index_title = 'SKP Dosen Universitas Nusa Putra (Admin)'
 class DosenAdmin(admin.ModelAdmin):
     list_display = (
         'nama_lengkap',
-        'nip',
-        'nidn',
-        'nuptk',
-        'email',
-        'kode_prodi',
+        'identitas_ringkas',
         'homebase_prodi',
-        'pangkat_golongan',
         'jabatan_fungsional',
         'tmt',
-        'wajib_ganti_password',
         'aktif',
     )
+    list_select_related = ('user',)
     search_fields = (
         'nama_lengkap',
         'nip',
@@ -37,14 +32,34 @@ class DosenAdmin(admin.ModelAdmin):
     )
     list_filter = (
         'aktif',
-        'wajib_ganti_password',
-        'kode_prodi',
         'homebase_prodi',
-        'pangkat_golongan',
         'jabatan_fungsional',
+    )
+    fieldsets = (
+        ('Identitas Dosen', {
+            'fields': ('nama_lengkap', 'nip', 'nidn', 'nuptk', 'email'),
+        }),
+        ('Kepegawaian & Program Studi', {
+            'fields': (
+                'kode_prodi',
+                'homebase_prodi',
+                'pangkat_golongan',
+                'jabatan_fungsional',
+                'tmt',
+                'tmt_terverifikasi',
+            ),
+        }),
+        ('Pengaturan Akun', {
+            'fields': ('user', 'aktif', 'wajib_ganti_password'),
+        }),
     )
     ordering = ('nama_lengkap',)
     list_per_page = 25
+    show_full_result_count = False
+
+    @admin.display(description='NIP / NIDN / NUPTK')
+    def identitas_ringkas(self, obj):
+        return obj.nidn or obj.nuptk or obj.nip or '-'
 
 
 @admin.register(PeriodeSKP)
@@ -57,6 +72,8 @@ class PeriodeSKPAdmin(admin.ModelAdmin):
         'tanggal_selesai',
         'status',
     )
+    list_editable = ('status',)
+    list_select_related = ('dosen',)
     search_fields = (
         'nama_periode',
         'tahun',
@@ -65,12 +82,21 @@ class PeriodeSKPAdmin(admin.ModelAdmin):
         'dosen__nidn',
     )
     list_filter = (
-        'tahun',
         'status',
+        'tahun',
+    )
+    fieldsets = (
+        ('Informasi Periode', {
+            'fields': ('dosen', 'nama_periode', 'tahun'),
+        }),
+        ('Jadwal & Status', {
+            'fields': ('tanggal_mulai', 'tanggal_selesai', 'status'),
+        }),
     )
     autocomplete_fields = ('dosen',)
     ordering = ('-tahun', 'tanggal_mulai')
     list_per_page = 25
+    show_full_result_count = False
     actions = ('buka_periode', 'tutup_periode', 'jadikan_draft_periode')
 
     @admin.action(description='Ubah status periode terpilih menjadi Dibuka')
@@ -92,13 +118,13 @@ class PeriodeSKPAdmin(admin.ModelAdmin):
 @admin.register(KegiatanDosen)
 class KegiatanDosenAdmin(admin.ModelAdmin):
     list_display = (
-        'judul_kegiatan',
+        'judul_ringkas',
         'dosen',
         'periode',
         'kategori',
         'kelompok_hasil',
-        'tanggal_kegiatan',
     )
+    list_select_related = ('dosen', 'periode')
     search_fields = (
         'judul_kegiatan',
         'uraian_kegiatan',
@@ -118,21 +144,48 @@ class KegiatanDosenAdmin(admin.ModelAdmin):
         'kelompok_hasil',
         'periode__tahun',
     )
+    fieldsets = (
+        ('Informasi Utama', {
+            'fields': ('dosen', 'periode', 'kategori', 'kelompok_hasil', 'judul_kegiatan'),
+        }),
+        ('Pengajaran (Periode Genap & Ganjil)', {
+            'fields': ('periode_genap', 'uraian_genap', 'periode_ganjil', 'uraian_ganjil'),
+        }),
+        ('Penelitian', {
+            'fields': ('judul_jurnal', 'indeks_jurnal', 'tautan_bukti'),
+        }),
+        ('Pengabdian & Penunjang', {
+            'fields': ('uraian_kegiatan', 'tahun_kegiatan', 'profesi_peran', 'nomor_sk'),
+        }),
+        ('Data Tambahan / Riwayat Lama', {
+            'classes': ('collapse',),
+            'fields': (
+                'indikator_target',
+                'realisasi',
+                'bukti_dukung',
+                'file_bukti_dukung',
+                'tanggal_kegiatan',
+                'detail_tambahan',
+            ),
+        }),
+    )
     autocomplete_fields = (
         'dosen',
         'periode',
     )
     ordering = ('kategori', 'judul_kegiatan')
     list_per_page = 25
+    show_full_result_count = False
+
+    @admin.display(description='Judul / Kegiatan')
+    def judul_ringkas(self, obj):
+        return obj.ringkasan_judul
 
 
 @admin.register(PejabatPenilaiSKP)
 class PejabatPenilaiSKPAdmin(admin.ModelAdmin):
     list_display = (
         'nama_lengkap',
-        'nip',
-        'nidn',
-        'pangkat_golongan',
         'jabatan',
         'unit_kerja',
         'aktif',
@@ -146,8 +199,28 @@ class PejabatPenilaiSKPAdmin(admin.ModelAdmin):
         'unit_kerja',
     )
     list_filter = ('aktif',)
+    fieldsets = (
+        ('Identitas Pejabat Penilai', {
+            'fields': ('nama_lengkap', 'nip', 'nidn'),
+        }),
+        ('Jabatan & Status', {
+            'fields': ('pangkat_golongan', 'jabatan', 'unit_kerja', 'aktif', 'diperbarui_pada'),
+        }),
+    )
     readonly_fields = ('diperbarui_pada',)
     ordering = ('-aktif', 'nama_lengkap')
+    actions = ('jadikan_aktif',)
+
+    @admin.action(description='Aktifkan pejabat penilai terpilih (1 pejabat)')
+    def jadikan_aktif(self, request, queryset):
+        pejabat = queryset.first()
+        if pejabat:
+            pejabat.aktif = True
+            pejabat.save()
+            self.message_user(
+                request,
+                f'{pejabat.nama_lengkap} ditetapkan sebagai Pejabat Penilai aktif.',
+            )
 
 
 @admin.register(DokumenSKP)
@@ -158,6 +231,7 @@ class DokumenSKPAdmin(admin.ModelAdmin):
         'periode',
         'dibuat_pada',
     )
+    list_select_related = ('dosen', 'periode')
     search_fields = (
         'nama_file',
         'dosen__nama_lengkap',
@@ -165,8 +239,9 @@ class DokumenSKPAdmin(admin.ModelAdmin):
         'dosen__nidn',
         'periode__nama_periode',
     )
-    list_filter = ('periode__tahun', 'dibuat_pada')
+    list_filter = ('periode__tahun',)
     autocomplete_fields = ('dosen', 'periode')
     readonly_fields = ('dibuat_pada',)
     ordering = ('-dibuat_pada',)
     list_per_page = 25
+    show_full_result_count = False
