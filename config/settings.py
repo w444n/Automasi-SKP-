@@ -104,9 +104,11 @@ if os.environ.get("DATABASE_URL"):
     DATABASES = {
         "default": dj_database_url.config(
             conn_max_age=600,
+            conn_health_checks=True,
             ssl_require=True,
         )
     }
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 else:
     DATABASES = {
         "default": {
@@ -199,6 +201,10 @@ STORAGES = {
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'login'
+
+AUTHENTICATION_BACKENDS = [
+    'skp.backends.SKPModelBackend',
+]
 
 # Konfigurasi sesi (signed cookies agar bebas query DB di setiap request, masa aktif 30 hari)
 SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'

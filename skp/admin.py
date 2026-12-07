@@ -43,7 +43,6 @@ class DosenAdmin(admin.ModelAdmin):
         'tmt',
         'status_aktif_badge',
     )
-    list_select_related = ('user',)
     search_fields = (
         'nama_lengkap',
         'nip',
@@ -119,7 +118,9 @@ class PeriodeSKPAdmin(admin.ModelAdmin):
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == 'dosen':
-            kwargs['queryset'] = Dosen.objects.order_by('nama_lengkap')
+            kwargs['queryset'] = Dosen.objects.only(
+                'id', 'nama_lengkap', 'nidn', 'nuptk', 'nip'
+            ).order_by('nama_lengkap')
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     @admin.action(description='Ubah status periode terpilih menjadi Dibuka')
@@ -195,9 +196,13 @@ class KegiatanDosenAdmin(admin.ModelAdmin):
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == 'dosen':
-            kwargs['queryset'] = Dosen.objects.order_by('nama_lengkap')
+            kwargs['queryset'] = Dosen.objects.only(
+                'id', 'nama_lengkap', 'nidn', 'nuptk', 'nip'
+            ).order_by('nama_lengkap')
         elif db_field.name == 'periode':
-            kwargs['queryset'] = PeriodeSKP.objects.select_related('dosen').order_by('-tahun', 'nama_periode')
+            kwargs['queryset'] = PeriodeSKP.objects.only(
+                'id', 'nama_periode', 'tahun', 'dosen_id'
+            ).order_by('-tahun', 'nama_periode')
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     @admin.display(description='Judul / Kegiatan')
@@ -232,6 +237,7 @@ class PejabatPenilaiSKPAdmin(admin.ModelAdmin):
     )
     readonly_fields = ('diperbarui_pada',)
     ordering = ('-aktif', 'nama_lengkap')
+    show_full_result_count = False
     actions = ('jadikan_aktif',)
 
     @admin.display(description='Status', ordering='aktif')
@@ -274,9 +280,13 @@ class DokumenSKPAdmin(admin.ModelAdmin):
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == 'dosen':
-            kwargs['queryset'] = Dosen.objects.order_by('nama_lengkap')
+            kwargs['queryset'] = Dosen.objects.only(
+                'id', 'nama_lengkap', 'nidn', 'nuptk', 'nip'
+            ).order_by('nama_lengkap')
         elif db_field.name == 'periode':
-            kwargs['queryset'] = PeriodeSKP.objects.select_related('dosen').order_by('-tahun', 'nama_periode')
+            kwargs['queryset'] = PeriodeSKP.objects.only(
+                'id', 'nama_periode', 'tahun', 'dosen_id'
+            ).order_by('-tahun', 'nama_periode')
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 

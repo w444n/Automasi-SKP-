@@ -13,18 +13,6 @@
 <div id="skpPageLoader" class="skp-page-loader" aria-hidden="true">
     <div class="skp-spinner" role="status" aria-label="Memuat"></div>
 </div>
-<script>
-(function () {
-    const loader = document.getElementById('skpPageLoader');
-    if (!loader) return;
-    try {
-        const rawUntil = sessionStorage.getItem('skpLoaderUntil');
-        if (rawUntil && parseInt(rawUntil, 10) > Date.now()) {
-            loader.classList.add('is-active');
-        }
-    } catch (e) {}
-})();
-</script>
 <div id="container">
     {% if not is_popup %}
     {% block header %}

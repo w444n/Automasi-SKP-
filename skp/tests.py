@@ -571,16 +571,12 @@ class SKPIntegrationTestCase(TestCase):
         self.assertContains(resp_admin_index, 'Aktivitas Terbaru')
         self.assertContains(resp_admin_index, 'navbar-skp')
         self.assertContains(resp_admin_index, '#7A0D23')
-        self.assertContains(resp_admin_index, 'LOGIN_LOGOUT_DELAY_MS = 1500')
-        self.assertContains(resp_admin_index, 'ACTION_DELAY_MS = 500')
-        self.assertContains(resp_admin_index, 'data-loader-type="auth"')
+        self.assertContains(resp_admin_index, 'skpPageLoader')
+        self.assertNotContains(resp_admin_index, 'skpLoaderUntil')
         self.assertContains(resp_admin_index, reverse('admin:skp_dosen_changelist'))
 
-        # Ringkasan statistik admin harus diringkas dalam 1 query agregasi
-        summary_count_queries = [
-            q for q in queries if 'COUNT(*)' in q['sql'].upper()
-        ]
-        self.assertLessEqual(len(summary_count_queries), 2)
+        # Dashboard admin hanya menjalankan maksimal 3 query total (auth, ringkasan+pejabat tunggal, log)
+        self.assertLessEqual(len(queries), 3)
 
         # Halaman kelola data admin memuat quicknav ramah pengguna, badge teks (tanpa icon-yes.svg),
         # tanpa filter sidebar, tanpa request static 404, serta combobox modern untuk Periode SKP
@@ -592,8 +588,14 @@ class SKPIntegrationTestCase(TestCase):
         self.assertNotContains(resp_admin_dosen, 'id="changelist-filter"')
         self.assertNotContains(resp_admin_dosen, '/static/admin/css/')
         self.assertNotContains(resp_admin_dosen, '/static/admin/js/')
-        self.assertContains(resp_admin_dosen, 'LOGIN_LOGOUT_DELAY_MS = 1500')
-        self.assertContains(resp_admin_dosen, 'ACTION_DELAY_MS = 500')
+        self.assertContains(resp_admin_dosen, 'skpPageLoader')
+        self.assertNotContains(resp_admin_dosen, 'skpLoaderUntil')
+
+        # PejabatPenilaiSKP list tidak menjalankan COUNT(*) ganda
+        with CaptureQueriesContext(connection) as pejabat_queries:
+            resp_pejabat = self.client.get(reverse('admin:skp_pejabatpenilaiskp_changelist'))
+        self.assertEqual(resp_pejabat.status_code, 200)
+        self.assertLessEqual(len(pejabat_queries), 3)
 
         resp_admin_user = self.client.get(reverse('admin:auth_user_changelist'))
         self.assertEqual(resp_admin_user.status_code, 200)
@@ -659,6 +661,8 @@ class SKPIntegrationTestCase(TestCase):
             and 'SKP_KEGIATANDOSEN' in query['sql'].upper()
         ]
         self.assertEqual(len(activity_count_queries), 1)
+        # Total seluruh query pada halaman dashboard user maksimal 3 (auth+dosen, periode, agregasi+dokumen)
+        self.assertLessEqual(len(queries), 3)
 
     def test_request_dashboard_tidak_menyimpan_ulang_session(self):
         self.client.force_login(self.user_b)

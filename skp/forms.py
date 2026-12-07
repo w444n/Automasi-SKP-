@@ -171,21 +171,33 @@ class ProfilDosenForm(forms.ModelForm):
                     'NIP ini sudah digunakan sebagai username akun lain.',
                 )
 
-        # Cek duplikasi lintas field identitas terhadap dosen lain.
-        for field_name, label in [('nip', 'NIP'), ('nidn', 'NIDN'), ('nuptk', 'NUPTK')]:
-            val = cleaned.get(field_name)
-            if not val:
-                continue
+        # Cek duplikasi lintas field identitas terhadap dosen lain dalam 1 query tunggal.
+        identities = [
+            (field_name, label, cleaned.get(field_name))
+            for field_name, label in [('nip', 'NIP'), ('nidn', 'NIDN'), ('nuptk', 'NUPTK')]
+            if cleaned.get(field_name)
+        ]
+        if identities:
+            unique_vals = {val for _, _, val in identities}
             qs = Dosen.objects.filter(
-                Q(nip=val) | Q(nidn=val) | Q(nuptk=val)
-            )
+                Q(nip__in=unique_vals) | Q(nidn__in=unique_vals) | Q(nuptk__in=unique_vals)
+            ).only('nip', 'nidn', 'nuptk')
             if dosen_pk:
                 qs = qs.exclude(pk=dosen_pk)
-            if qs.exists():
-                self.add_error(
-                    field_name,
-                    f'{label} sudah terdaftar pada data dosen lain.',
-                )
+            existing_vals = set()
+            for row in qs:
+                if row.nip:
+                    existing_vals.add(row.nip)
+                if row.nidn:
+                    existing_vals.add(row.nidn)
+                if row.nuptk:
+                    existing_vals.add(row.nuptk)
+            for field_name, label, val in identities:
+                if val in existing_vals:
+                    self.add_error(
+                        field_name,
+                        f'{label} sudah terdaftar pada data dosen lain.',
+                    )
 
         return cleaned
 

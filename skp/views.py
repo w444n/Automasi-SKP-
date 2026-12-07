@@ -15,7 +15,8 @@ from django.contrib.auth import (
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db.models import Count, Q
+from django.db import connection
+from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -61,12 +62,57 @@ def _periode_milik_dosen(request, periode_id):
     if redirect_response:
         return None, None, redirect_response
     periode = get_object_or_404(
-        PeriodeSKP,
+        PeriodeSKP.objects.only(
+            'id',
+            'dosen_id',
+            'nama_periode',
+            'tahun',
+            'tanggal_mulai',
+            'tanggal_selesai',
+            'status',
+        ),
         pk=periode_id,
         dosen=dosen,
         status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
     )
     return dosen, periode, None
+
+
+def _get_dashboard_counts(dosen_id, periode_ids):
+    """
+    Menghitung total kegiatan, jumlah per 4 kategori, dan total dokumen SKP
+    dalam 1 query SQL tunggal memakai daftar periode_ids yang sudah dimuat.
+    """
+    if not periode_ids:
+        return 0, {kode: 0 for kode, _ in KegiatanDosen.KATEGORI_CHOICES}, 0
+
+    keg_table = connection.ops.quote_name(KegiatanDosen._meta.db_table)
+    dok_table = connection.ops.quote_name(DokumenSKP._meta.db_table)
+    placeholders = ', '.join(['%s'] * len(periode_ids))
+
+    sql = (
+        f"SELECT "
+        f"COUNT(id), "
+        f"COALESCE(SUM(CASE WHEN kategori = 'PENGAJARAN' THEN 1 ELSE 0 END), 0), "
+        f"COALESCE(SUM(CASE WHEN kategori = 'PENELITIAN' THEN 1 ELSE 0 END), 0), "
+        f"COALESCE(SUM(CASE WHEN kategori = 'PENGABDIAN' THEN 1 ELSE 0 END), 0), "
+        f"COALESCE(SUM(CASE WHEN kategori = 'PENUNJANG' THEN 1 ELSE 0 END), 0), "
+        f"(SELECT COUNT(*) FROM {dok_table} WHERE dosen_id = %s AND periode_id IN ({placeholders})) "
+        f"FROM {keg_table} "
+        f"WHERE dosen_id = %s AND periode_id IN ({placeholders})"
+    )
+    params = [dosen_id, *periode_ids, dosen_id, *periode_ids]
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        total, j_ajar, j_teliti, j_abdi, j_tunjang, j_dok = cursor.fetchone()
+
+    per_kategori = {
+        'PENGAJARAN': int(j_ajar or 0),
+        'PENELITIAN': int(j_teliti or 0),
+        'PENGABDIAN': int(j_abdi or 0),
+        'PENUNJANG': int(j_tunjang or 0),
+    }
+    return int(total or 0), per_kategori, int(j_dok or 0)
 
 
 def _login_admin_session(request, user, response):
@@ -154,19 +200,15 @@ def login_dosen(request):
             )
             return render(request, 'skp/login.html', {'form': form, 'next': next_url})
 
-        user = authenticate(
-            request,
-            username=dosen.user.username,
-            password=password,
-        )
-
-        if user is None:
+        user = dosen.user
+        if not user.check_password(password):
             messages.error(
                 request,
                 'NIDN / NUPTK / NIP / Username atau password yang Anda masukkan salah.',
             )
             return render(request, 'skp/login.html', {'form': form, 'next': next_url})
 
+        user.backend = settings.AUTHENTICATION_BACKENDS[0]
         login(request, user)
         request.session.set_expiry(60 * 60 * 24 * 30)
 
@@ -222,25 +264,18 @@ def dashboard(request):
         PeriodeSKP.objects.filter(
             dosen=dosen,
             status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
-        ).order_by('-tahun', 'tanggal_mulai')
+        )
+        .only('id', 'nama_periode', 'tahun', 'tanggal_mulai', 'tanggal_selesai', 'status')
+        .order_by('-tahun', 'tanggal_mulai')
     )
-    kegiatan_qs = KegiatanDosen.objects.filter(
-        dosen=dosen,
-        periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
-    )
+    periode_ids = [periode.id for periode in periode_list]
+    jumlah_kegiatan, per_kategori, jumlah_dokumen = _get_dashboard_counts(dosen.id, periode_ids)
 
-    jumlah_kegiatan_per_kategori = kegiatan_qs.aggregate(
-        total=Count('pk'),
-        **{
-            f'jumlah_{kode.lower()}': Count('pk', filter=Q(kategori=kode))
-            for kode, _ in KegiatanDosen.KATEGORI_CHOICES
-        },
-    )
     ringkasan = [
         {
             'kode': kode,
             'nama': nama,
-            'jumlah': jumlah_kegiatan_per_kategori[f'jumlah_{kode.lower()}'],
+            'jumlah': per_kategori[kode],
         }
         for kode, nama in KegiatanDosen.KATEGORI_CHOICES
     ]
@@ -249,11 +284,8 @@ def dashboard(request):
         'dosen': dosen,
         'periode_list': periode_list,
         'ringkasan': ringkasan,
-        'jumlah_kegiatan': jumlah_kegiatan_per_kategori['total'],
-        'jumlah_dokumen': DokumenSKP.objects.filter(
-            dosen=dosen,
-            periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
-        ).count(),
+        'jumlah_kegiatan': jumlah_kegiatan,
+        'jumlah_dokumen': jumlah_dokumen,
         'periode_utama': next(
             (periode for periode in periode_list if periode.status == 'DIBUKA'),
             periode_list[0] if periode_list else None,
@@ -286,10 +318,14 @@ def periode_skp(request):
     if redirect_response:
         return redirect_response
 
-    periode_list = PeriodeSKP.objects.filter(
-        dosen=dosen,
-        status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
-    ).order_by('-tahun', 'tanggal_mulai')
+    periode_list = (
+        PeriodeSKP.objects.filter(
+            dosen=dosen,
+            status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+        )
+        .only('id', 'nama_periode', 'tahun', 'tanggal_mulai', 'tanggal_selesai', 'status')
+        .order_by('-tahun', 'tanggal_mulai')
+    )
     return render(
         request,
         'skp/periode.html',
@@ -312,11 +348,32 @@ def daftar_kegiatan(request, periode_id, kategori):
         raise Http404('Kategori kegiatan tidak tersedia.')
 
     periode_dibuka = periode.status == 'DIBUKA'
-    items = KegiatanDosen.objects.filter(
-        dosen=dosen,
-        periode=periode,
-        kategori=kategori_upper,
-    ).order_by('-tanggal_kegiatan', 'judul_kegiatan')
+    items = (
+        KegiatanDosen.objects.filter(
+            dosen=dosen,
+            periode=periode,
+            kategori=kategori_upper,
+        )
+        .only(
+            'id',
+            'kategori',
+            'judul_kegiatan',
+            'uraian_kegiatan',
+            'periode_genap',
+            'uraian_genap',
+            'periode_ganjil',
+            'uraian_ganjil',
+            'judul_jurnal',
+            'indeks_jurnal',
+            'tautan_bukti',
+            'tahun_kegiatan',
+            'nomor_sk',
+            'profesi_peran',
+            'bukti_dukung',
+            'tanggal_kegiatan',
+        )
+        .order_by('-tanggal_kegiatan', 'judul_kegiatan')
+    )
 
     form = KegiatanDosenForm(
         request.POST or None,
@@ -373,7 +430,7 @@ def edit_kegiatan(request, kegiatan_id):
         return redirect_response
 
     item = get_object_or_404(
-        KegiatanDosen,
+        KegiatanDosen.objects.select_related('periode'),
         pk=kegiatan_id,
         dosen=dosen,
         periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
@@ -431,7 +488,7 @@ def hapus_kegiatan(request, kegiatan_id):
         return redirect_response
 
     item = get_object_or_404(
-        KegiatanDosen,
+        KegiatanDosen.objects.select_related('periode'),
         pk=kegiatan_id,
         dosen=dosen,
         periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
@@ -456,9 +513,27 @@ def rekap_skp(request, periode_id):
         return redirect_response
 
     items = list(
-        KegiatanDosen.objects.filter(dosen=dosen, periode=periode).order_by(
-            'kategori', 'kelompok_hasil', 'judul_kegiatan'
+        KegiatanDosen.objects.filter(dosen=dosen, periode=periode)
+        .only(
+            'id',
+            'kategori',
+            'kelompok_hasil',
+            'judul_kegiatan',
+            'uraian_kegiatan',
+            'periode_genap',
+            'uraian_genap',
+            'periode_ganjil',
+            'uraian_ganjil',
+            'judul_jurnal',
+            'indeks_jurnal',
+            'tautan_bukti',
+            'tahun_kegiatan',
+            'nomor_sk',
+            'profesi_peran',
+            'indikator_target',
+            'bukti_dukung',
         )
+        .order_by('kategori', 'kelompok_hasil', 'judul_kegiatan')
     )
 
     ringkasan = [
@@ -472,7 +547,11 @@ def rekap_skp(request, periode_id):
 
     hasil_utama = [x for x in items if x.kelompok_hasil == 'UTAMA']
     hasil_tambahan = [x for x in items if x.kelompok_hasil == 'TAMBAHAN']
-    pejabat_aktif = PejabatPenilaiSKP.get_aktif()
+    pejabat_aktif = (
+        PejabatPenilaiSKP.objects.filter(aktif=True)
+        .only('id', 'nama_lengkap', 'jabatan')
+        .first()
+    )
 
     return render(
         request,
@@ -545,6 +624,14 @@ def riwayat_dokumen(request):
             periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
         )
         .select_related('periode')
+        .only(
+            'id',
+            'nama_file',
+            'dibuat_pada',
+            'periode__id',
+            'periode__nama_periode',
+            'periode__tahun',
+        )
         .order_by('-dibuat_pada')
     )
     return render(
@@ -564,7 +651,7 @@ def unduh_dokumen(request, dokumen_id):
         return redirect_response
 
     dokumen = get_object_or_404(
-        DokumenSKP,
+        DokumenSKP.objects.only('id', 'nama_file', 'file_dokumen'),
         pk=dokumen_id,
         dosen=dosen,
         periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,

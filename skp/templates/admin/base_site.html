@@ -2,16 +2,7 @@
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:'SKP Dosen Universitas Nusa Putra (Admin)' }}{% endblock %}
 
-{% block admin_head %}
-<script>
-try {
-    const u = sessionStorage.getItem('skpLoaderUntil');
-    if (u && parseInt(u, 10) > Date.now()) {
-        document.documentElement.classList.add('skp-loading-boot');
-    }
-} catch (e) {}
-</script>
-{% endblock %}
+{% block admin_head %}{% endblock %}
 
 {% block admin_style %}
 <style>
@@ -817,70 +808,26 @@ try {
 {{ block.super }}
 <script>
 (function () {
-    const LOGIN_LOGOUT_DELAY_MS = 1500;
-    const ACTION_DELAY_MS = 500;
-    const STORAGE_KEY = 'skpLoaderUntil';
     const loader = document.getElementById('skpPageLoader');
 
-    let hideTimer = null;
-
     function showLoader() {
-        if (!loader) return;
-        if (hideTimer) {
-            clearTimeout(hideTimer);
-            hideTimer = null;
+        if (loader) {
+            loader.classList.add('is-active');
         }
-        loader.classList.add('is-active');
     }
 
     function hideLoader() {
-        if (hideTimer) {
-            clearTimeout(hideTimer);
-            hideTimer = null;
-        }
         if (loader) {
             loader.classList.remove('is-active');
         }
-        document.documentElement.classList.remove('skp-loading-boot');
-        try {
-            sessionStorage.removeItem(STORAGE_KEY);
-        } catch (e) {}
     }
 
-    function saveUntil(ms) {
-        try {
-            sessionStorage.setItem(STORAGE_KEY, String(Date.now() + ms));
-        } catch (e) {}
-    }
-
-    try {
-        const rawUntil = sessionStorage.getItem(STORAGE_KEY);
-        if (rawUntil) {
-            const remaining = parseInt(rawUntil, 10) - Date.now();
-            if (remaining > 0) {
-                showLoader();
-                hideTimer = setTimeout(hideLoader, Math.min(remaining, LOGIN_LOGOUT_DELAY_MS));
-            } else {
-                hideLoader();
-            }
-        }
-    } catch (e) {}
-
-    window.addEventListener('pageshow', function (event) {
-        if (event.persisted) {
-            hideLoader();
-            document.querySelectorAll('form[data-skp-submitting]').forEach(function (f) {
-                delete f.dataset.skpSubmitting;
-            });
-        }
+    window.addEventListener('pageshow', function () {
+        hideLoader();
+        document.querySelectorAll('form[data-skp-submitting]').forEach(function (f) {
+            delete f.dataset.skpSubmitting;
+        });
     });
-
-    function isAuthForm(form) {
-        if (form.dataset.loaderType === 'auth') return true;
-        if (form.id === 'login-form' || form.id === 'logout-form') return true;
-        const action = (form.getAttribute('action') || '').toLowerCase();
-        return action.indexOf('/login') !== -1 || action.indexOf('/logout') !== -1;
-    }
 
     document.addEventListener('click', function (event) {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -900,7 +847,6 @@ try {
             return;
         }
         showLoader();
-        saveUntil(ACTION_DELAY_MS);
     });
 
     document.addEventListener('submit', function (event) {
@@ -909,9 +855,7 @@ try {
         if (!form || form.tagName !== 'FORM' || form.dataset.skpSubmitting === '1') return;
 
         form.dataset.skpSubmitting = '1';
-        const duration = isAuthForm(form) ? LOGIN_LOGOUT_DELAY_MS : ACTION_DELAY_MS;
         showLoader();
-        saveUntil(duration);
     });
 
     // Placeholder ramah untuk kotak pencarian atas kanan

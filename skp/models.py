@@ -93,32 +93,45 @@ class Dosen(models.Model):
         ordering = ['nama_lengkap']
         verbose_name = 'Dosen'
         verbose_name_plural = 'Data Dosen'
+        indexes = [
+            models.Index(fields=['nama_lengkap'], name='idx_dosen_nama'),
+            models.Index(fields=['aktif', 'nama_lengkap'], name='idx_dosen_aktif_nama'),
+        ]
 
     def __str__(self):
         return f"{self.nama_lengkap} ({self.nidn or self.nuptk or self.nip or '-'})"
 
     def buat_periode_skp_otomatis(self):
-        """Membuat periode SKP tahunan otomatis dari tahun TMT sampai tahun berjalan."""
+        """Membuat periode SKP tahunan otomatis dari tahun TMT sampai tahun berjalan (bulk)."""
         if not self.tmt:
             return
 
         tahun_mulai = self.tmt.year
         tahun_sekarang = date.today().year
+        if tahun_mulai > tahun_sekarang:
+            return
 
+        existing_dates = set(
+            PeriodeSKP.objects.filter(dosen=self).values_list('tanggal_mulai', flat=True)
+        )
+        to_create = []
         for tahun in range(tahun_mulai, tahun_sekarang + 1):
             tanggal_mulai = self.tmt if tahun == tahun_mulai else date(tahun, 1, 1)
-            tanggal_selesai = date(tahun, 12, 31)
-
-            PeriodeSKP.objects.get_or_create(
-                dosen=self,
-                tanggal_mulai=tanggal_mulai,
-                defaults={
-                    'nama_periode': f'SKP Tahun {tahun}',
-                    'tahun': tahun,
-                    'tanggal_selesai': tanggal_selesai,
-                    'status': 'DRAFT',
-                },
+            if tanggal_mulai in existing_dates:
+                continue
+            to_create.append(
+                PeriodeSKP(
+                    dosen=self,
+                    nama_periode=f'SKP Tahun {tahun}',
+                    tahun=tahun,
+                    tanggal_mulai=tanggal_mulai,
+                    tanggal_selesai=date(tahun, 12, 31),
+                    status='DRAFT',
+                )
             )
+
+        if to_create:
+            PeriodeSKP.objects.bulk_create(to_create, ignore_conflicts=True)
 
 
 def buat_periode_skp(dosen):
@@ -170,6 +183,12 @@ class PeriodeSKP(models.Model):
                 fields=['dosen', 'tanggal_mulai'],
                 name='unique_periode_skp_dosen_mulai',
             )
+        ]
+        indexes = [
+            models.Index(
+                fields=['dosen', 'status', '-tahun', 'tanggal_mulai'],
+                name='idx_periode_dosen_status_order',
+            ),
         ]
 
     def clean(self):
@@ -265,6 +284,12 @@ class KegiatanDosen(models.Model):
         ordering = ['kategori', 'judul_kegiatan']
         verbose_name = 'Kegiatan Dosen'
         verbose_name_plural = 'Kegiatan Dosen'
+        indexes = [
+            models.Index(
+                fields=['dosen', 'periode', 'kategori'],
+                name='idx_kegiatan_dosen_per_kat',
+            ),
+        ]
 
     def clean(self):
         super().clean()
@@ -415,6 +440,12 @@ class DokumenSKP(models.Model):
         ordering = ['-dibuat_pada']
         verbose_name = 'Dokumen SKP'
         verbose_name_plural = 'Riwayat Dokumen SKP'
+        indexes = [
+            models.Index(
+                fields=['dosen', '-dibuat_pada'],
+                name='idx_dokumen_dosen_dibuat',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.nama_file} - {self.dosen.nama_lengkap}"

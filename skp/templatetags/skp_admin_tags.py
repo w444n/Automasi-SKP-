@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from django import template
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -18,8 +20,8 @@ User = get_user_model()
 @register.simple_tag
 def get_skp_admin_summary():
     """
-    Mengembalikan ringkasan statistik dashboard admin dalam 1 query agregasi
-    plus 1 query pejabat aktif agar cepat di database lokal maupun remote.
+    Mengembalikan seluruh ringkasan statistik dashboard admin beserta
+    pejabat penilai aktif dalam 1 query SQL tunggal.
     """
     tables = {
         'dosen': connection.ops.quote_name(Dosen._meta.db_table),
@@ -40,11 +42,13 @@ def get_skp_admin_summary():
         f"(SELECT COUNT(*) FROM {tables['pejabat']}), "
         f"(SELECT COUNT(*) FROM {tables['dokumen']}), "
         f"(SELECT COUNT(*) FROM {tables['user']}), "
-        f"(SELECT COUNT(*) FROM {tables['group']})"
+        f"(SELECT COUNT(*) FROM {tables['group']}), "
+        f"(SELECT nama_lengkap FROM {tables['pejabat']} WHERE aktif = %s LIMIT 1), "
+        f"(SELECT jabatan FROM {tables['pejabat']} WHERE aktif = %s LIMIT 1)"
     )
 
     with connection.cursor() as cursor:
-        cursor.execute(sql, [True])
+        cursor.execute(sql, [True, True, True])
         (
             total_dosen,
             dosen_aktif,
@@ -54,6 +58,8 @@ def get_skp_admin_summary():
             total_dokumen,
             total_user,
             total_group,
+            pejabat_nama,
+            pejabat_jabatan,
         ) = cursor.fetchone()
 
     model_counts = {
@@ -67,9 +73,9 @@ def get_skp_admin_summary():
     }
 
     pejabat_aktif = (
-        PejabatPenilaiSKP.objects.filter(aktif=True)
-        .only('id', 'nama_lengkap', 'jabatan')
-        .first()
+        SimpleNamespace(nama_lengkap=pejabat_nama, jabatan=pejabat_jabatan)
+        if pejabat_nama
+        else None
     )
 
     return {
