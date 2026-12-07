@@ -7,8 +7,8 @@
 {% block admin_style %}
 <style>
     :root {
-        --primary: #7A0D23;
-        --secondary: #580818;
+        --primary: #7E1A4C;
+        --secondary: #5C1136;
         --body-fg: #1F2937;
         --body-bg: #F8F5F6;
         color-scheme: light;
@@ -40,9 +40,9 @@
     }
 
     #header {
-        background: linear-gradient(135deg, #580818 0%, #7A0D23 100%);
+        background: linear-gradient(135deg, #5C1136 0%, #7E1A4C 100%);
         color: #FFFFFF;
-        box-shadow: 0 2px 8px rgba(88, 8, 24, 0.14);
+        box-shadow: 0 2px 8px rgba(92, 17, 54, 0.14);
         padding: 14px 24px;
         display: flex;
         flex-wrap: wrap;
@@ -100,7 +100,7 @@
         flex-wrap: wrap;
         align-items: center;
         gap: 8px;
-        box-shadow: 0 2px 6px rgba(88, 8, 24, 0.04);
+        box-shadow: 0 2px 6px rgba(92, 17, 54, 0.04);
     }
 
     .skp-admin-quicknav a {
@@ -115,13 +115,13 @@
     }
 
     .skp-admin-quicknav a:hover {
-        background-color: #FDF2F4;
-        color: #7A0D23;
-        border-color: #F2C9D2;
+        background-color: #FDF2F8;
+        color: #7E1A4C;
+        border-color: #F0C6DC;
     }
 
     .skp-admin-quicknav a.is-active {
-        background-color: #7A0D23;
+        background-color: #7E1A4C;
         color: #FFFFFF;
         font-weight: 600;
     }
@@ -132,7 +132,7 @@
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
-        background: #FDF2F4;
+        background: #FDF2F8;
         color: #4B5563;
         border-bottom: 1px solid #EADFE2;
         padding: 8px 24px;
@@ -147,7 +147,7 @@
 
     ol.breadcrumbs a:link,
     ol.breadcrumbs a:visited {
-        color: #7A0D23;
+        color: #7E1A4C;
         font-weight: 600;
         text-decoration: none;
     }
@@ -192,7 +192,7 @@
 
     .object-tools a {
         display: inline-block;
-        background: #7A0D23;
+        background: #7E1A4C;
         color: #FFFFFF;
         padding: 8px 14px;
         border-radius: 8px;
@@ -202,7 +202,7 @@
     }
 
     .object-tools a:hover {
-        background: #580818;
+        background: #5C1136;
     }
 
     #changelist {
@@ -214,7 +214,7 @@
         background: #FFFFFF;
         border: 1px solid #EADFE2;
         border-radius: 12px;
-        box-shadow: 0 4px 16px rgba(88, 8, 24, 0.06);
+        box-shadow: 0 4px 16px rgba(92, 17, 54, 0.06);
         overflow: hidden;
     }
 
@@ -325,14 +325,14 @@
 
     #result_list tbody tr:hover td,
     #result_list tbody tr:hover th {
-        background-color: #FDF2F4;
+        background-color: #FDF2F8;
     }
 
     #result_list tbody th a:link,
     #result_list tbody th a:visited,
     #result_list tbody td a:link,
     #result_list tbody td a:visited {
-        color: #7A0D23;
+        color: #7E1A4C;
         font-weight: 600;
         text-decoration: none;
     }
@@ -356,7 +356,7 @@
     }
 
     #changelist .paginator a {
-        color: #7A0D23;
+        color: #7E1A4C;
         font-weight: 600;
         text-decoration: none;
         padding: 3px 9px;
@@ -365,7 +365,7 @@
     }
 
     #changelist .paginator .this-page {
-        background: #7A0D23;
+        background: #7E1A4C;
         color: #FFFFFF;
         font-weight: 600;
         padding: 3px 9px;
@@ -395,9 +395,9 @@
     }
 
     .skp-badge-maroon {
-        background-color: #FDF2F4;
-        color: #7A0D23;
-        border: 1px solid #F2C9D2;
+        background-color: #FDF2F8;
+        color: #7E1A4C;
+        border: 1px solid #F0C6DC;
     }
 
     fieldset.module,
@@ -406,14 +406,14 @@
         color: #1F2937;
         border: 1px solid #EADFE2;
         border-radius: 12px;
-        box-shadow: 0 4px 16px rgba(88, 8, 24, 0.06);
+        box-shadow: 0 4px 16px rgba(92, 17, 54, 0.06);
         margin: 0 0 20px 0;
         padding: 0;
         overflow: visible;
     }
 
     .module h2 {
-        background: #7A0D23;
+        background: #7E1A4C;
         color: #FFFFFF;
         font-weight: 600;
         padding: 12px 16px;
@@ -492,16 +492,16 @@
     input[type="checkbox"] {
         width: 16px;
         height: 16px;
-        accent-color: #7A0D23;
+        accent-color: #7E1A4C;
         cursor: pointer;
     }
 
     input:focus,
     textarea:focus,
     select:focus {
-        border-color: #9E1B32;
+        border-color: #A12663;
         outline: 0;
-        box-shadow: 0 0 0 3px rgba(122, 13, 35, 0.16);
+        box-shadow: 0 0 0 3px rgba(126, 26, 76, 0.16);
     }
 
     /* Searchable Combobox modern (dropdown sugesti langsung muncul saat mengetik/klik) */
@@ -544,7 +544,7 @@
     }
 
     .skp-combobox-clear:hover {
-        color: #7A0D23;
+        color: #7E1A4C;
     }
 
     .skp-combobox-arrow {
@@ -564,7 +564,7 @@
         background: #FFFFFF;
         border: 1px solid #EADFE2;
         border-radius: 10px;
-        box-shadow: 0 10px 26px rgba(88, 8, 24, 0.14);
+        box-shadow: 0 10px 26px rgba(92, 17, 54, 0.14);
         max-height: 240px;
         overflow-y: auto;
         display: none;
@@ -588,12 +588,12 @@
 
     .skp-combobox-item:hover,
     .skp-combobox-item.is-highlighted {
-        background: #FDF2F4;
-        color: #7A0D23;
+        background: #FDF2F8;
+        color: #7E1A4C;
     }
 
     .skp-combobox-item.is-selected {
-        background: #7A0D23;
+        background: #7E1A4C;
         color: #FFFFFF;
         font-weight: 600;
     }
@@ -611,7 +611,7 @@
     input[type=button],
     .submit-row input,
     a.button {
-        background-color: #7A0D23;
+        background-color: #7E1A4C;
         border: none;
         border-radius: 8px;
         padding: 8px 16px;
@@ -626,7 +626,7 @@
     .button:hover,
     input[type=submit]:hover,
     .submit-row input:hover {
-        background-color: #580818;
+        background-color: #5C1136;
     }
 
     .submit-row {
@@ -676,7 +676,7 @@
 
     ul.messagelist li {
         color: #1F2937;
-        background: #FDF2F4;
+        background: #FDF2F8;
         padding: 10px 14px;
         margin-bottom: 8px;
         border-radius: 10px;
@@ -711,7 +711,7 @@
         border: 1px solid #EADFE2;
         background-color: #FFFFFF;
         color: #1F2937;
-        box-shadow: 0 4px 16px rgba(88, 8, 24, 0.08);
+        box-shadow: 0 4px 16px rgba(92, 17, 54, 0.08);
         overflow: hidden;
     }
 
@@ -755,8 +755,8 @@
     .skp-spinner {
         width: 36px;
         height: 36px;
-        border: 3px solid rgba(122, 13, 35, 0.2);
-        border-top-color: #7A0D23;
+        border: 3px solid rgba(126, 26, 76, 0.2);
+        border-top-color: #7E1A4C;
         border-radius: 50%;
         animation: skp-spin 0.65s linear infinite;
     }

@@ -455,8 +455,8 @@ class SKPIntegrationTestCase(TestCase):
         judul_admin = 'SKP Dosen Universitas Nusa Putra (Admin)'
         resp_login = self.client.get(reverse('login'))
         self.assertEqual(resp_login.status_code, 200)
-        self.assertContains(resp_login, '#7A0D23')
-        self.assertContains(resp_login, '#580818')
+        self.assertContains(resp_login, '#7E1A4C')
+        self.assertContains(resp_login, '#5C1136')
         self.assertContains(resp_login, judul)
         self.assertContains(resp_login, 'skpPageLoader')
         self.assertContains(resp_login, 'login-glass-card')
@@ -469,7 +469,7 @@ class SKPIntegrationTestCase(TestCase):
 
         resp_admin = self.client.get('/admin/login/')
         self.assertEqual(resp_admin.status_code, 200)
-        self.assertContains(resp_admin, '#7A0D23')
+        self.assertContains(resp_admin, '#7E1A4C')
         self.assertContains(resp_admin, '#1F2937')
         self.assertContains(resp_admin, judul_admin)
         self.assertContains(resp_admin, 'skpPageLoader')
@@ -577,7 +577,7 @@ class SKPIntegrationTestCase(TestCase):
         self.assertContains(resp_admin_index, 'Daftar Pengelolaan Data SKP')
         self.assertContains(resp_admin_index, 'Aktivitas Terbaru')
         self.assertContains(resp_admin_index, 'navbar-skp')
-        self.assertContains(resp_admin_index, '#7A0D23')
+        self.assertContains(resp_admin_index, '#7E1A4C')
         self.assertContains(resp_admin_index, 'skpPageLoader')
         self.assertNotContains(resp_admin_index, 'skpLoaderUntil')
         self.assertContains(resp_admin_index, reverse('admin:skp_dosen_changelist'))
