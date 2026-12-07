@@ -2,13 +2,108 @@
 
 {% block title %}Login · Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra{% endblock %}
 
+{% block extra_css %}
+<style>
+    body {
+        background:
+            linear-gradient(
+                135deg,
+                rgba(88, 8, 24, 0.44) 0%,
+                rgba(122, 13, 35, 0.28) 50%,
+                rgba(88, 8, 24, 0.46) 100%
+            ),
+            url("{% url 'bg_kampus_image' %}") center center / cover no-repeat fixed;
+    }
+
+    main.container {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    .login-glass-card {
+        background: rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(255, 255, 255, 0.42);
+        border-radius: 16px;
+        box-shadow: 0 16px 40px rgba(45, 4, 12, 0.34);
+    }
+
+    .login-glass-title {
+        color: #FFFFFF;
+        text-shadow: 0 2px 8px rgba(45, 4, 12, 0.52);
+    }
+
+    .login-glass-subtitle {
+        color: rgba(255, 255, 255, 0.94);
+        text-shadow: 0 1px 6px rgba(45, 4, 12, 0.55);
+    }
+
+    .login-glass-card .form-label {
+        color: #FFFFFF;
+        text-shadow: 0 1px 5px rgba(45, 4, 12, 0.6);
+    }
+
+    .login-glass-card .form-control {
+        background: rgba(255, 255, 255, 0.9);
+        color: #1F2937;
+        border: 1px solid rgba(255, 255, 255, 0.78);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-weight: 500;
+    }
+
+    .login-glass-card .form-control::placeholder {
+        color: #4B5563;
+        opacity: 1;
+    }
+
+    .login-glass-card .form-control:focus {
+        background: #FFFFFF;
+        color: #111827;
+        border-color: #9E1B32;
+        box-shadow: 0 0 0 0.25rem rgba(122, 13, 35, 0.28);
+    }
+
+    .login-glass-error {
+        background: rgba(254, 226, 226, 0.94);
+        color: #991B1B;
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-weight: 500;
+    }
+
+    .login-glass-btn {
+        background: linear-gradient(135deg, #580818 0%, #7A0D23 100%);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        border-radius: 10px;
+        box-shadow: 0 6px 18px rgba(88, 8, 24, 0.35);
+    }
+
+    .login-glass-btn:hover,
+    .login-glass-btn:focus {
+        background: linear-gradient(135deg, #470613 0%, #580818 100%);
+        border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    footer {
+        background: rgba(88, 8, 24, 0.74) !important;
+        color: rgba(255, 255, 255, 0.92) !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.18) !important;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="row justify-content-center my-4">
+<div class="row justify-content-center my-4 w-100 mx-0">
     <div class="col-md-6 col-lg-5">
-        <div class="card card-skp p-4 bg-white">
+        <div class="card login-glass-card p-4 p-md-5">
             <div class="text-center mb-4">
-                <h1 class="h4 fw-bold text-primary mb-1">Login</h1>
-                <p class="text-muted small mb-0">
+                <h1 class="h4 fw-bold login-glass-title mb-1">Login</h1>
+                <p class="small login-glass-subtitle mb-0">
                     Portal Login Dosen &amp; Administrator<br>
                     Universitas Nusa Putra
                 </p>
@@ -34,7 +129,7 @@
                     </label>
                     {{ form.identifier }}
                     {% for err in form.identifier.errors %}
-                    <div class="text-danger small mt-1">{{ err }}</div>
+                    <div class="login-glass-error small mt-1">{{ err }}</div>
                     {% endfor %}
                 </div>
 
@@ -44,11 +139,11 @@
                     </label>
                     {{ form.password }}
                     {% for err in form.password.errors %}
-                    <div class="text-danger small mt-1">{{ err }}</div>
+                    <div class="login-glass-error small mt-1">{{ err }}</div>
                     {% endfor %}
                 </div>
 
-                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                <button type="submit" class="btn btn-primary login-glass-btn w-100 py-2 fw-semibold">
                     Masuk
                 </button>
             </form>

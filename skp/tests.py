@@ -459,6 +459,13 @@ class SKPIntegrationTestCase(TestCase):
         self.assertContains(resp_login, '#580818')
         self.assertContains(resp_login, judul)
         self.assertContains(resp_login, 'skpPageLoader')
+        self.assertContains(resp_login, 'login-glass-card')
+        self.assertContains(resp_login, reverse('bg_kampus_image'))
+
+        resp_bg = self.client.get(reverse('bg_kampus_image'))
+        self.assertEqual(resp_bg.status_code, 200)
+        self.assertEqual(resp_bg['Content-Type'], 'image/jpeg')
+        self.assertIn('max-age=31536000', resp_bg['Cache-Control'])
 
         resp_admin = self.client.get('/admin/login/')
         self.assertEqual(resp_admin.status_code, 200)

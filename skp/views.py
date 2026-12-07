@@ -1,3 +1,4 @@
+from functools import lru_cache
 from importlib import import_module
 from pathlib import Path
 
@@ -670,6 +671,29 @@ def unduh_dokumen(request, dokumen_id):
         as_attachment=True,
         filename=dokumen.nama_file,
     )
+
+
+@lru_cache(maxsize=1)
+def _load_bg_kampus_bytes():
+    asset_path = (
+        Path(__file__).resolve().parent
+        / 'static'
+        / 'skp'
+        / 'img'
+        / 'kampus_nusa_putra.jpg'
+    )
+    return asset_path.read_bytes()
+
+
+def bg_kampus_image(request):
+    """Menyajikan gambar latar kampus dengan cache jangka panjang untuk lokal & Vercel."""
+    try:
+        data = _load_bg_kampus_bytes()
+    except OSError as exc:
+        raise Http404('Gambar latar tidak ditemukan.') from exc
+    response = HttpResponse(data, content_type='image/jpeg')
+    response['Cache-Control'] = 'public, max-age=31536000, immutable'
+    return response
 
 
 @login_required(login_url='login')
