@@ -587,7 +587,9 @@ class SKPIntegrationTestCase(TestCase):
             resp_admin_index = self.client.get(reverse('admin:index'))
 
         self.assertEqual(resp_admin_index.status_code, 200)
-        self.assertContains(resp_admin_index, 'Dashboard Admin')
+        self.assertContains(resp_admin_index, 'Selamat Datang')
+        self.assertNotContains(resp_admin_index, 'Dashboard Admin')
+        self.assertNotContains(resp_admin_index, 'Selamat datang,')
         self.assertContains(resp_admin_index, 'card-skp')
         self.assertContains(resp_admin_index, 'stat-value')
         self.assertContains(resp_admin_index, 'Daftar Pengelolaan Data SKP')
