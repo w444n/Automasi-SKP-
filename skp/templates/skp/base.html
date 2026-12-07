@@ -113,6 +113,45 @@
             color: var(--skp-maroon);
             border: 1px solid var(--skp-maroon-border);
         }
+        /* Gaya tabel global seragam (garis grid vertikal & horizontal tipis, header abu-abu lembut, baris putih bersih) */
+        .table-responsive {
+            border-radius: 6px;
+        }
+        .table {
+            border-collapse: collapse !important;
+            border: 1px solid #E5E7EB;
+            background-color: #FFFFFF;
+            margin-bottom: 0;
+        }
+        .table > thead > tr > th {
+            background-color: #F4F5F7 !important;
+            color: #1F2937 !important;
+            font-weight: 600;
+            font-size: 0.875rem;
+            border: 1px solid #E5E7EB !important;
+            padding: 12px 14px;
+            vertical-align: middle;
+        }
+        .table > tbody > tr > td,
+        .table > tbody > tr > th {
+            background-color: #FFFFFF !important;
+            color: #374151;
+            font-size: 0.875rem;
+            border: 1px solid #E5E7EB !important;
+            padding: 12px 14px;
+            vertical-align: middle;
+        }
+        .table-hover > tbody > tr:hover > td,
+        .table-hover > tbody > tr:hover > th {
+            background-color: #F9FAFB !important;
+            --bs-table-hover-bg: #F9FAFB;
+        }
+        .table .btn-sm {
+            border-radius: 4px;
+            font-size: 0.8125rem;
+            padding: 5px 12px;
+            font-weight: 500;
+        }
         main {
             flex: 1;
         }

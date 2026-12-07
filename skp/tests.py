@@ -478,6 +478,9 @@ class SKPIntegrationTestCase(TestCase):
 
         self.assertContains(resp_login, reverse('logo_icon_png'))
         self.assertContains(resp_login, reverse('favicon_ico'))
+        self.assertContains(resp_login, 'Portal Login Dosen')
+        self.assertNotContains(resp_login, 'Portal Login Dosen &amp; Administrator')
+        self.assertContains(resp_login, 'border: 1px solid #E5E7EB')
 
         resp_admin = self.client.get('/admin/login/')
         self.assertEqual(resp_admin.status_code, 200)
