@@ -673,27 +673,41 @@ def unduh_dokumen(request, dokumen_id):
     )
 
 
-@lru_cache(maxsize=1)
-def _load_bg_kampus_bytes():
+@lru_cache(maxsize=4)
+def _load_static_img_bytes(filename):
     asset_path = (
         Path(__file__).resolve().parent
         / 'static'
         / 'skp'
         / 'img'
-        / 'kampus_nusa_putra.jpg'
+        / filename
     )
     return asset_path.read_bytes()
 
 
-def bg_kampus_image(request):
-    """Menyajikan gambar latar kampus dengan cache jangka panjang untuk lokal & Vercel."""
+def _serve_cached_asset(filename, content_type):
     try:
-        data = _load_bg_kampus_bytes()
+        data = _load_static_img_bytes(filename)
     except OSError as exc:
-        raise Http404('Gambar latar tidak ditemukan.') from exc
-    response = HttpResponse(data, content_type='image/jpeg')
+        raise Http404('Aset gambar tidak ditemukan.') from exc
+    response = HttpResponse(data, content_type=content_type)
     response['Cache-Control'] = 'public, max-age=31536000, immutable'
     return response
+
+
+def bg_kampus_image(request):
+    """Menyajikan gambar latar kampus dengan cache jangka panjang untuk lokal & Vercel."""
+    return _serve_cached_asset('kampus_nusa_putra.jpg', 'image/jpeg')
+
+
+def logo_icon_png(request):
+    """Menyajikan ikon logo Universitas Nusa Putra (PNG) untuk favicon tab browser."""
+    return _serve_cached_asset('logo_nusa_putra_icon.png', 'image/png')
+
+
+def favicon_ico(request):
+    """Menyajikan favicon.ico Universitas Nusa Putra untuk seluruh halaman website."""
+    return _serve_cached_asset('favicon.ico', 'image/x-icon')
 
 
 @login_required(login_url='login')

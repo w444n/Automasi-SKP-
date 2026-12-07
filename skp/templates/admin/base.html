@@ -6,6 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="NONE,NOARCHIVE">
 <title>{% block title %}{% endblock %}</title>
+<link rel="icon" type="image/png" href="{% url 'logo_icon_png' %}">
+<link rel="shortcut icon" href="{% url 'favicon_ico' %}">
+<link rel="apple-touch-icon" href="{% url 'logo_icon_png' %}">
 {% block admin_head %}{% endblock %}
 {% block admin_style %}{% endblock %}
 </head>

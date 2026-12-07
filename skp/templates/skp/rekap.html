@@ -16,15 +16,15 @@
     </div>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-sm-6 col-lg-2">
+<div class="row row-cols-2 row-cols-md-3 row-cols-lg-5 g-3 mb-4">
+    <div class="col">
         <div class="card card-skp p-3 bg-white h-100">
             <div class="text-muted small">Total Kegiatan</div>
             <div class="stat-value">{{ total_kegiatan }}</div>
         </div>
     </div>
     {% for x in ringkasan %}
-        <div class="col-sm-6 col-lg-2">
+        <div class="col">
             <div class="card card-skp p-3 bg-white h-100">
                 <div class="text-muted small">{{ x.nama }}</div>
                 <div class="stat-value">{{ x.jumlah }}</div>

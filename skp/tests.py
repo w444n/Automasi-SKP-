@@ -467,11 +467,24 @@ class SKPIntegrationTestCase(TestCase):
         self.assertEqual(resp_bg['Content-Type'], 'image/jpeg')
         self.assertIn('max-age=31536000', resp_bg['Cache-Control'])
 
+        resp_logo_png = self.client.get(reverse('logo_icon_png'))
+        self.assertEqual(resp_logo_png.status_code, 200)
+        self.assertEqual(resp_logo_png['Content-Type'], 'image/png')
+        self.assertIn('max-age=31536000', resp_logo_png['Cache-Control'])
+
+        resp_fav = self.client.get(reverse('favicon_ico'))
+        self.assertEqual(resp_fav.status_code, 200)
+        self.assertEqual(resp_fav['Content-Type'], 'image/x-icon')
+
+        self.assertContains(resp_login, reverse('logo_icon_png'))
+        self.assertContains(resp_login, reverse('favicon_ico'))
+
         resp_admin = self.client.get('/admin/login/')
         self.assertEqual(resp_admin.status_code, 200)
         self.assertContains(resp_admin, '#7E1A4C')
         self.assertContains(resp_admin, '#1F2937')
         self.assertContains(resp_admin, judul_admin)
+        self.assertContains(resp_admin, reverse('logo_icon_png'))
         self.assertContains(resp_admin, 'skpPageLoader')
         self.assertNotContains(resp_admin, 'dark_mode.css')
 
@@ -610,6 +623,25 @@ class SKPIntegrationTestCase(TestCase):
         self.assertNotContains(resp_admin_user, 'icon-yes.svg')
         self.assertNotContains(resp_admin_user, 'id="changelist-filter"')
 
+        # Audit global: seluruh halaman list & form admin bebas angka sortpriority, bebas teks aksi ganda,
+        # bebas <img /static/admin/img/>, dan memuat favicon logo Nusa Putra
+        for admin_list_url in (
+            reverse('admin:skp_dosen_changelist'),
+            reverse('admin:skp_periodeskp_changelist'),
+            reverse('admin:skp_kegiatandosen_changelist'),
+            reverse('admin:skp_pejabatpenilaiskp_changelist'),
+            reverse('admin:skp_dokumenskp_changelist'),
+            reverse('admin:auth_user_changelist'),
+        ):
+            r_list = self.client.get(admin_list_url)
+            self.assertEqual(r_list.status_code, 200)
+            self.assertContains(r_list, reverse('logo_icon_png'))
+            self.assertNotContains(r_list, 'class="sortpriority"')
+            self.assertNotContains(r_list, 'class="sortoptions"')
+            self.assertNotContains(r_list, 'class="question hidden"')
+            self.assertNotContains(r_list, 'icon-yes.svg')
+            self.assertNotContains(r_list, 'search.svg')
+
         resp_periode_add = self.client.get(reverse('admin:skp_periodeskp_add'))
         self.assertEqual(resp_periode_add.status_code, 200)
         self.assertContains(resp_periode_add, self.dosen_a.nama_lengkap)
@@ -617,6 +649,8 @@ class SKPIntegrationTestCase(TestCase):
         self.assertContains(resp_periode_add, 'skp-combobox')
         self.assertNotContains(resp_periode_add, 'admin-autocomplete')
         self.assertNotContains(resp_periode_add, '/static/admin/js/')
+        self.assertNotContains(resp_periode_add, 'icon-addlink.svg')
+        self.assertNotContains(resp_periode_add, 'icon-changelink.svg')
 
         # Tambah periode SKP custom untuk dosen_a melalui halaman admin
         resp_periode_create = self.client.post(

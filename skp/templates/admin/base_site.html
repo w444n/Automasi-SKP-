@@ -27,6 +27,10 @@
         line-height: 1.5;
     }
 
+    .hidden,
+    .hiddenfields,
+    .sortoptions,
+    .sortpriority,
     .base-svgs,
     .visually-hidden,
     .theme-toggle,
@@ -305,6 +309,21 @@
     #result_list thead th a:visited {
         color: #1F2937;
         text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    #result_list thead th.sorted.ascending .text a::after {
+        content: "▲";
+        font-size: 0.65rem;
+        color: #7E1A4C;
+    }
+
+    #result_list thead th.sorted.descending .text a::after {
+        content: "▼";
+        font-size: 0.65rem;
+        color: #7E1A4C;
     }
 
     #result_list tbody td,
@@ -370,6 +389,10 @@
         font-weight: 600;
         padding: 3px 9px;
         border-radius: 6px;
+    }
+
+    #changelist .paginator input[type="submit"] {
+        margin-left: auto;
     }
 
     .skp-badge {
@@ -487,6 +510,69 @@
     #changelist select {
         width: auto;
         min-width: 140px;
+    }
+
+    select[multiple] {
+        min-height: 150px;
+        padding: 6px;
+    }
+
+    .delete-confirmation #content > p,
+    .delete-confirmation #content > h2,
+    .delete-confirmation #content > ul,
+    .delete-confirmation #content > form {
+        background: #FFFFFF;
+        border-left: 1px solid #EADFE2;
+        border-right: 1px solid #EADFE2;
+        margin: 0;
+        padding: 14px 20px;
+    }
+
+    .delete-confirmation #content > p:first-of-type {
+        border-top: 1px solid #EADFE2;
+        border-radius: 12px 12px 0 0;
+        padding-top: 20px;
+    }
+
+    .delete-confirmation #content > form {
+        border-bottom: 1px solid #EADFE2;
+        border-radius: 0 0 12px 12px;
+        padding-bottom: 20px;
+        box-shadow: 0 4px 16px rgba(92, 17, 54, 0.06);
+    }
+
+    .delete-confirmation #content > form > div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .delete-confirmation a.cancel-link {
+        background-color: #6B7280 !important;
+    }
+
+    .delete-confirmation a.cancel-link:hover {
+        background-color: #4B5563 !important;
+    }
+
+    .delete-confirmation #content ul {
+        padding-left: 38px;
+    }
+
+    @media (max-width: 768px) {
+        #changelist #toolbar {
+            padding: 12px 16px;
+            justify-content: stretch;
+        }
+        #changelist-search,
+        #changelist-search > div,
+        #changelist-search #searchbar {
+            width: 100%;
+        }
+        #changelist .paginator input[type="submit"] {
+            margin-left: 0;
+        }
     }
 
     input[type="checkbox"] {
@@ -864,15 +950,40 @@
         searchInput.placeholder = 'Cari data...';
     }
 
-    // Checkbox pilih semua pada tabel admin secara mandiri
+    // Checkbox pilih semua & live counter pada tabel admin secara mandiri
     const toggleAll = document.getElementById('action-toggle');
+    const actionCheckboxes = Array.from(document.querySelectorAll('input.action-select'));
+    const actionCounter = document.querySelector('.action-counter');
+
+    function updateActionCounter() {
+        if (!actionCounter) return;
+        const total = parseInt(actionCounter.dataset.actionsIcnt || String(actionCheckboxes.length), 10);
+        const selected = actionCheckboxes.filter(function (cb) { return cb.checked; }).length;
+        actionCounter.textContent = selected + ' dari ' + total + ' dipilih';
+        if (toggleAll) {
+            toggleAll.checked = total > 0 && selected === total;
+        }
+    }
+
     if (toggleAll) {
         toggleAll.addEventListener('change', function () {
-            document.querySelectorAll('input.action-select').forEach(function (cb) {
+            actionCheckboxes.forEach(function (cb) {
                 cb.checked = toggleAll.checked;
             });
+            updateActionCounter();
         });
     }
+    actionCheckboxes.forEach(function (cb) {
+        cb.addEventListener('change', updateActionCounter);
+    });
+
+    // Tombol batal pada halaman konfirmasi hapus
+    document.querySelectorAll('a.cancel-link').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            window.history.back();
+        });
+    });
 
     // Ubah dropdown panjang menjadi searchable combobox (sugesti langsung muncul saat diketik/diklik)
     document.querySelectorAll('form select:not([multiple])').forEach(function (selectEl) {
