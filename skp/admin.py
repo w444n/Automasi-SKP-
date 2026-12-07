@@ -1,4 +1,10 @@
+from django import forms
 from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.db import models
+from django.utils.html import format_html
+
 from .models import (
     Dosen,
     PeriodeSKP,
@@ -7,20 +13,35 @@ from .models import (
     DokumenSKP,
 )
 
+User = get_user_model()
+
 admin.site.site_header = 'SKP Dosen Universitas Nusa Putra (Admin)'
 admin.site.site_title = 'SKP Dosen Universitas Nusa Putra (Admin)'
 admin.site.index_title = 'SKP Dosen Universitas Nusa Putra (Admin)'
 
+DATE_INPUT_OVERRIDES = {
+    models.DateField: {
+        'widget': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+    },
+}
+
+
+def _render_status_badge(is_active, label_true='Aktif', label_false='Nonaktif'):
+    if is_active:
+        return format_html('<span class="skp-badge skp-badge-success">{}</span>', label_true)
+    return format_html('<span class="skp-badge skp-badge-muted">{}</span>', label_false)
+
 
 @admin.register(Dosen)
 class DosenAdmin(admin.ModelAdmin):
+    formfield_overrides = DATE_INPUT_OVERRIDES
     list_display = (
         'nama_lengkap',
         'identitas_ringkas',
         'homebase_prodi',
         'jabatan_fungsional',
         'tmt',
-        'aktif',
+        'status_aktif_badge',
     )
     list_select_related = ('user',)
     search_fields = (
@@ -61,9 +82,14 @@ class DosenAdmin(admin.ModelAdmin):
     def identitas_ringkas(self, obj):
         return obj.nidn or obj.nuptk or obj.nip or '-'
 
+    @admin.display(description='Status', ordering='aktif')
+    def status_aktif_badge(self, obj):
+        return _render_status_badge(obj.aktif)
+
 
 @admin.register(PeriodeSKP)
 class PeriodeSKPAdmin(admin.ModelAdmin):
+    formfield_overrides = DATE_INPUT_OVERRIDES
     list_display = (
         'nama_periode',
         'dosen',
@@ -89,15 +115,19 @@ class PeriodeSKPAdmin(admin.ModelAdmin):
         ('Informasi Periode', {
             'fields': ('dosen', 'nama_periode', 'tahun'),
         }),
-        ('Jadwal & Status', {
+        ('Jadwal & Status (Custom per Dosen)', {
             'fields': ('tanggal_mulai', 'tanggal_selesai', 'status'),
         }),
     )
-    autocomplete_fields = ('dosen',)
     ordering = ('-tahun', 'tanggal_mulai')
     list_per_page = 25
     show_full_result_count = False
     actions = ('buka_periode', 'tutup_periode', 'jadikan_draft_periode')
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'dosen':
+            kwargs['queryset'] = Dosen.objects.order_by('nama_lengkap')
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     @admin.action(description='Ubah status periode terpilih menjadi Dibuka')
     def buka_periode(self, request, queryset):
@@ -117,6 +147,7 @@ class PeriodeSKPAdmin(admin.ModelAdmin):
 
 @admin.register(KegiatanDosen)
 class KegiatanDosenAdmin(admin.ModelAdmin):
+    formfield_overrides = DATE_INPUT_OVERRIDES
     list_display = (
         'judul_ringkas',
         'dosen',
@@ -169,13 +200,16 @@ class KegiatanDosenAdmin(admin.ModelAdmin):
             ),
         }),
     )
-    autocomplete_fields = (
-        'dosen',
-        'periode',
-    )
     ordering = ('kategori', 'judul_kegiatan')
     list_per_page = 25
     show_full_result_count = False
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'dosen':
+            kwargs['queryset'] = Dosen.objects.order_by('nama_lengkap')
+        elif db_field.name == 'periode':
+            kwargs['queryset'] = PeriodeSKP.objects.select_related('dosen').order_by('-tahun', 'nama_periode')
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     @admin.display(description='Judul / Kegiatan')
     def judul_ringkas(self, obj):
@@ -188,7 +222,7 @@ class PejabatPenilaiSKPAdmin(admin.ModelAdmin):
         'nama_lengkap',
         'jabatan',
         'unit_kerja',
-        'aktif',
+        'status_aktif_badge',
         'diperbarui_pada',
     )
     search_fields = (
@@ -210,6 +244,10 @@ class PejabatPenilaiSKPAdmin(admin.ModelAdmin):
     readonly_fields = ('diperbarui_pada',)
     ordering = ('-aktif', 'nama_lengkap')
     actions = ('jadikan_aktif',)
+
+    @admin.display(description='Status', ordering='aktif')
+    def status_aktif_badge(self, obj):
+        return _render_status_badge(obj.aktif)
 
     @admin.action(description='Aktifkan pejabat penilai terpilih (1 pejabat)')
     def jadikan_aktif(self, request, queryset):
@@ -240,8 +278,49 @@ class DokumenSKPAdmin(admin.ModelAdmin):
         'periode__nama_periode',
     )
     list_filter = ('periode__tahun',)
-    autocomplete_fields = ('dosen', 'periode')
     readonly_fields = ('dibuat_pada',)
     ordering = ('-dibuat_pada',)
     list_per_page = 25
     show_full_result_count = False
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'dosen':
+            kwargs['queryset'] = Dosen.objects.order_by('nama_lengkap')
+        elif db_field.name == 'periode':
+            kwargs['queryset'] = PeriodeSKP.objects.select_related('dosen').order_by('-tahun', 'nama_periode')
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+# Ganti UserAdmin bawaan agar kolom boolean tidak menampilkan ikon <img> yang pecah di Vercel
+try:
+    admin.site.unregister(User)
+except admin.sites.NotRegistered:
+    pass
+
+
+@admin.register(User)
+class CustomUserAdmin(BaseUserAdmin):
+    list_display = (
+        'username',
+        'nama_pengguna',
+        'email',
+        'peran_badge',
+        'status_aktif_badge',
+    )
+    list_filter = ('is_staff', 'is_active')
+    list_per_page = 25
+    show_full_result_count = False
+
+    @admin.display(description='Nama')
+    def nama_pengguna(self, obj):
+        return obj.get_full_name() or obj.first_name or '-'
+
+    @admin.display(description='Peran', ordering='is_staff')
+    def peran_badge(self, obj):
+        if obj.is_superuser or obj.is_staff:
+            return format_html('<span class="skp-badge {}">{}</span>', 'skp-badge-maroon', 'Admin')
+        return format_html('<span class="skp-badge {}">{}</span>', 'skp-badge-muted', 'Dosen')
+
+    @admin.display(description='Status', ordering='is_active')
+    def status_aktif_badge(self, obj):
+        return _render_status_badge(obj.is_active)

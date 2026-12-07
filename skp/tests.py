@@ -582,12 +582,48 @@ class SKPIntegrationTestCase(TestCase):
         ]
         self.assertLessEqual(len(summary_count_queries), 2)
 
-        # Halaman kelola data admin memuat quicknav ramah pengguna & konfigurasi loader 1.5s / 0.5s
+        # Halaman kelola data admin memuat quicknav ramah pengguna, badge teks (tanpa icon-yes.svg),
+        # dan form Tambah Periode SKP dengan dropdown dosen native + input tanggal custom
         resp_admin_dosen = self.client.get(reverse('admin:skp_dosen_changelist'))
         self.assertEqual(resp_admin_dosen.status_code, 200)
         self.assertContains(resp_admin_dosen, 'skp-admin-quicknav')
+        self.assertContains(resp_admin_dosen, 'skp-badge-success')
+        self.assertNotContains(resp_admin_dosen, 'icon-yes.svg')
         self.assertContains(resp_admin_dosen, 'LOGIN_LOGOUT_DELAY_MS = 1500')
         self.assertContains(resp_admin_dosen, 'ACTION_DELAY_MS = 500')
+
+        resp_admin_user = self.client.get(reverse('admin:auth_user_changelist'))
+        self.assertEqual(resp_admin_user.status_code, 200)
+        self.assertContains(resp_admin_user, 'skp-badge-maroon')
+        self.assertNotContains(resp_admin_user, 'icon-yes.svg')
+
+        resp_periode_add = self.client.get(reverse('admin:skp_periodeskp_add'))
+        self.assertEqual(resp_periode_add.status_code, 200)
+        self.assertContains(resp_periode_add, self.dosen_a.nama_lengkap)
+        self.assertContains(resp_periode_add, 'type="date"')
+        self.assertNotContains(resp_periode_add, 'admin-autocomplete')
+
+        # Tambah periode SKP custom untuk dosen_a melalui halaman admin
+        resp_periode_create = self.client.post(
+            reverse('admin:skp_periodeskp_add'),
+            {
+                'dosen': self.dosen_a.id,
+                'nama_periode': 'Periode Custom Admin',
+                'tahun': '2026',
+                'tanggal_mulai': '2026-02-10',
+                'tanggal_selesai': '2026-08-20',
+                'status': 'DIBUKA',
+            },
+        )
+        self.assertRedirects(resp_periode_create, reverse('admin:skp_periodeskp_changelist'))
+        self.assertTrue(
+            PeriodeSKP.objects.filter(
+                dosen=self.dosen_a,
+                nama_periode='Periode Custom Admin',
+                tanggal_mulai=date(2026, 2, 10),
+                tanggal_selesai=date(2026, 8, 20),
+            ).exists()
+        )
 
     def test_dashboard_meringkas_jumlah_kegiatan_dalam_satu_query(self):
         periode = PeriodeSKP.objects.get(dosen=self.dosen_b, tahun=2025)
