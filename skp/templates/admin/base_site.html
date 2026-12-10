@@ -868,6 +868,12 @@
 {% block usertools %}
 {% if has_permission %}
 <div id="user-tools">
+    <a href="{% url 'admin:index' %}" title="Notifikasi Admin" style="position:relative;display:inline-flex;align-items:center;gap:4px;margin-right:4px;">
+        <i class="bi bi-bell-fill" style="color:#FDE68A;"></i>
+        {% if notif_unread_count %}
+            <span style="background:#DC2626;color:#FFFFFF;border-radius:999px;padding:1px 6px;font-size:0.7rem;font-weight:700;line-height:1.2;">{% if notif_unread_count > 9 %}9+{% else %}{{ notif_unread_count }}{% endif %}</span>
+        {% endif %}
+    </a> ·
     <i class="bi bi-person-circle" style="color:#5EEAD4;"></i> Halo, <strong>{% firstof user.get_short_name user.get_username %}</strong> ·
     {% if user.has_usable_password %}
         <a href="{% url 'admin:password_change' %}"><i class="bi bi-key-fill" style="margin-right:3px;color:#FDE68A;"></i>Ganti Password</a> ·

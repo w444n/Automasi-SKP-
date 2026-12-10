@@ -602,8 +602,8 @@ class SKPIntegrationTestCase(TestCase):
         self.assertNotContains(resp_admin_index, 'skpLoaderUntil')
         self.assertContains(resp_admin_index, reverse('admin:skp_dosen_changelist'))
 
-        # Dashboard admin hanya menjalankan maksimal 3 query total (auth, ringkasan+pejabat tunggal, log)
-        self.assertLessEqual(len(queries), 3)
+        # Dashboard admin hanya menjalankan maksimal 4 query total (auth, ringkasan+pejabat tunggal, log, notifikasi)
+        self.assertLessEqual(len(queries), 4)
 
         # Halaman kelola data admin memuat quicknav ramah pengguna, badge teks (tanpa icon-yes.svg),
         # tanpa filter sidebar, tanpa request static 404, serta combobox modern untuk Periode SKP
@@ -618,11 +618,11 @@ class SKPIntegrationTestCase(TestCase):
         self.assertContains(resp_admin_dosen, 'skpPageLoader')
         self.assertNotContains(resp_admin_dosen, 'skpLoaderUntil')
 
-        # PejabatPenilaiSKP list tidak menjalankan COUNT(*) ganda
+        # PejabatPenilaiSKP list tidak menjalankan COUNT(*) ganda (+1 query terindeks notifikasi)
         with CaptureQueriesContext(connection) as pejabat_queries:
             resp_pejabat = self.client.get(reverse('admin:skp_pejabatpenilaiskp_changelist'))
         self.assertEqual(resp_pejabat.status_code, 200)
-        self.assertLessEqual(len(pejabat_queries), 3)
+        self.assertLessEqual(len(pejabat_queries), 4)
 
         resp_admin_user = self.client.get(reverse('admin:auth_user_changelist'))
         self.assertEqual(resp_admin_user.status_code, 200)
@@ -709,8 +709,8 @@ class SKPIntegrationTestCase(TestCase):
             and 'SKP_KEGIATANDOSEN' in query['sql'].upper()
         ]
         self.assertEqual(len(activity_count_queries), 1)
-        # Total seluruh query pada halaman dashboard user maksimal 3 (auth+dosen, periode, agregasi+dokumen)
-        self.assertLessEqual(len(queries), 3)
+        # Total seluruh query pada halaman dashboard user maksimal 4 (auth+dosen, periode, agregasi+dokumen, notifikasi)
+        self.assertLessEqual(len(queries), 4)
 
     def test_request_dashboard_tidak_menyimpan_ulang_session(self):
         self.client.force_login(self.user_b)
@@ -934,6 +934,8 @@ class JADEcosystemTests(TestCase):
             tanggal_ba_senat=date(2026, 11, 24),
             tanggal_surat_pengantar=date(2026, 11, 24),
             tanggal_pernyataan_pimpinan=date(2026, 11, 24),
+            nomor_ba_komite='001/BA-K/NPU/XI/2026',
+            nomor_surat_pengantar='002/Spn/NPU/XI/2026',
         )
         KaryaIlmiahJAD.objects.create(
             pengajuan=pengajuan,
@@ -1586,6 +1588,8 @@ class JADEcosystemTests(TestCase):
             tanggal_ba_senat=date(2026, 11, 24),
             tanggal_surat_pengantar=date(2026, 11, 24),
             tanggal_pernyataan_pimpinan=date(2026, 11, 24),
+            nomor_ba_komite='001/BA-K/NPU/XI/2026',
+            nomor_surat_pengantar='002/Spn/NPU/XI/2026',
         )
         KaryaIlmiahJAD.objects.create(
             pengajuan=pengajuan,
@@ -1758,6 +1762,144 @@ class JADEcosystemTests(TestCase):
         r_after_del = self.client.get(reverse('profil_dosen'))
         self.assertContains(r_after_del, 'Tambah Foto')
         self.assertNotContains(r_after_del, 'Hapus Foto')
+
+    def test_alur_2_penguncian_berkas_jad_dan_notifikasi_dua_arah(self):
+        from skp.models import DokumenJAD, Notifikasi, PengajuanJAD
+
+        # 1. Dosen buat pengajuan Lektor -> terkunci sebelum Admin isi Tanggal & No. Surat + kirim notif ke Admin
+        self.client.force_login(self.user_dosen)
+        r_create = self.client.post(
+            reverse('jad_create'),
+            {
+                'jalur': 'LEKTOR_KE_ATAS',
+                'jabatan_asal': 'Asisten Ahli',
+                'jabatan_tujuan': 'Lektor',
+                'bidang_ilmu': 'Desain Interaksi',
+                'fakultas': 'Teknik Komputer dan Desain',
+                'prodi': 'Desain Komunikasi Visual',
+                'nama_lengkap': self.dosen_lektor.nama_lengkap,
+                'karya-TOTAL_FORMS': '1',
+                'karya-INITIAL_FORMS': '0',
+                'karya-MIN_NUM_FORMS': '0',
+                'karya-MAX_NUM_FORMS': '1000',
+                'karya-0-jenis_karya': 'Jurnal Nasional Sinta 3',
+                'karya-0-judul': 'Artikel Uji Alur 2',
+                'karya-0-identitas_karya': 'Jurnal NPU Vol 5',
+                'karya-0-tautan': 'https://example.com/jurnal',
+            },
+        )
+        pengajuan = PengajuanJAD.objects.order_by('-id').first()
+        self.assertIsNotNone(pengajuan)
+        self.assertRedirects(r_create, reverse('jad_detail', args=[pengajuan.id]))
+        self.assertFalse(pengajuan.berkas_admin_lengkap)
+
+        # Dosen melihat status terkunci dan dilarang mengunduh sebelum Admin mengisi Tanggal & Nomor Surat
+        r_det_locked = self.client.get(reverse('jad_detail', args=[pengajuan.id]))
+        self.assertContains(r_det_locked, 'Menunggu Tanggal &amp; No. Surat Admin')
+        self.assertContains(r_det_locked, 'Terkunci')
+        self.assertRedirects(
+            self.client.post(reverse('jad_generate_doc', args=[pengajuan.id, 'BA_KOMITE'])),
+            reverse('jad_detail', args=[pengajuan.id]),
+        )
+        self.assertRedirects(
+            self.client.post(reverse('jad_generate_bundle', args=[pengajuan.id, 'lektor'])),
+            reverse('jad_detail', args=[pengajuan.id]),
+        )
+
+        # Admin otomatis mendapat notifikasi JAD_BARU
+        notif_admin = Notifikasi.objects.filter(penerima=self.admin_user, kategori='JAD_BARU').first()
+        self.assertIsNotNone(notif_admin)
+        self.assertFalse(notif_admin.sudah_dibaca)
+        self.assertEqual(notif_admin.tautan, f'/admin/jad/{pengajuan.id}/')
+
+        # 2. Admin login, klik notifikasi -> otomatis tertandai dibaca & redirect ke detail admin
+        self.client.post(
+            '/admin/login/',
+            {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'},
+        )
+        r_admin_dash = self.client.get('/admin/')
+        self.assertEqual(r_admin_dash.context['notif_unread_count'], 1)
+        r_read_adm = self.client.get(reverse('admin_baca_notifikasi', args=[notif_admin.id]))
+        self.assertRedirects(r_read_adm, f'/admin/jad/{pengajuan.id}/')
+        notif_admin.refresh_from_db()
+        self.assertTrue(notif_admin.sudah_dibaca)
+
+        # 3. Admin mengisi Tanggal Dokumen & Nomor Surat -> otomatis arsipkan 6 Word & kirim notif JAD_SIAP ke Dosen
+        r_admin_fill = self.client.post(
+            reverse('admin_jad_edit', args=[pengajuan.id]),
+            {
+                'jalur': 'LEKTOR_KE_ATAS',
+                'jabatan_asal': 'Asisten Ahli',
+                'jabatan_tujuan': 'Lektor',
+                'bidang_ilmu': 'Desain Interaksi',
+                'fakultas': 'Teknik Komputer dan Desain',
+                'prodi': 'Desain Komunikasi Visual',
+                'nama_lengkap': self.dosen_lektor.nama_lengkap,
+                'tanggal_ba_komite': '2026-12-10',
+                'tanggal_pakta_keabsahan': '2026-12-10',
+                'tanggal_pakta_validasi': '2026-12-10',
+                'tanggal_ba_senat': '2026-12-10',
+                'tanggal_surat_pengantar': '2026-12-10',
+                'tanggal_pernyataan_pimpinan': '2026-12-10',
+                'nomor_ba_komite': '088/BA-K/NPU/XII/2026',
+                'nomor_ba_senat': '089/BA-S/NPU/XII/2026',
+                'nomor_surat_pengantar': '090/Spn/NPU/XII/2026',
+                'proporsi_penelitian': '40%',
+                'karya-TOTAL_FORMS': '1',
+                'karya-INITIAL_FORMS': '1',
+                'karya-MIN_NUM_FORMS': '0',
+                'karya-MAX_NUM_FORMS': '1000',
+                'karya-0-id': str(pengajuan.karya_ilmiah.first().id),
+                'karya-0-jenis_karya': 'Jurnal Nasional Sinta 3',
+                'karya-0-judul': 'Artikel Uji Alur 2',
+                'karya-0-identitas_karya': 'Jurnal NPU Vol 5',
+                'karya-0-tautan': 'https://example.com/jurnal',
+            },
+        )
+        self.assertRedirects(r_admin_fill, reverse('admin_jad_detail', args=[pengajuan.id]))
+        pengajuan.refresh_from_db()
+        self.assertTrue(pengajuan.berkas_admin_lengkap)
+        self.assertEqual(DokumenJAD.objects.filter(pengajuan=pengajuan).count(), 6)
+
+        # Dosen menerima notifikasi JAD_SIAP & sekarang bisa mengunduh 6 berkas Word bernomor surat Admin
+        notif_dosen = Notifikasi.objects.filter(penerima=self.user_dosen, kategori='JAD_SIAP').first()
+        self.assertIsNotNone(notif_dosen)
+        self.assertFalse(notif_dosen.sudah_dibaca)
+
+        self.client.force_login(self.user_dosen)
+        r_det_open = self.client.get(reverse('jad_detail', args=[pengajuan.id]))
+        self.assertContains(r_det_open, 'Tanggal &amp; No. Surat Lengkap')
+        self.assertEqual(r_det_open.context['notif_unread_count'], 1)
+
+        r_dl = self.client.post(reverse('jad_generate_doc', args=[pengajuan.id, 'SURAT_PENGANTAR']))
+        self.assertEqual(r_dl.status_code, 200)
+        doc = Document(io.BytesIO(r_dl.content))
+        txt = '\n'.join(p.text for p in doc.paragraphs)
+        for t in doc.tables:
+            for row in t.rows:
+                for c in row.cells:
+                    txt += '\n' + c.text
+        self.assertIn('090/Spn/NPU/XII/2026', txt)
+
+        # Tandai semua dibaca oleh Dosen -> unread menjadi 0
+        self.client.post(reverse('baca_semua_notifikasi'), {'next': '/dashboard/'})
+        self.assertEqual(Notifikasi.objects.filter(penerima=self.user_dosen, sudah_dibaca=False).count(), 0)
+
+        # 4. Admin membuka Periode SKP baru -> Dosen menerima notifikasi SKP_PERIODE
+        self.client.post(
+            reverse('admin:skp_periodeskp_add'),
+            {
+                'dosen': self.dosen_lektor.id,
+                'nama_periode': 'SKP Notif 2026',
+                'tahun': '2026',
+                'tanggal_mulai': '2026-01-01',
+                'tanggal_selesai': '2026-12-31',
+                'status': 'DIBUKA',
+            },
+        )
+        self.assertTrue(
+            Notifikasi.objects.filter(penerima=self.user_dosen, kategori='SKP_PERIODE').exists()
+        )
 
 
 

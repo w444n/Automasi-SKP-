@@ -76,9 +76,17 @@
                         <td class="fw-semibold">{{ item.jabatan_asal|default:'-' }} → {{ item.jabatan_tujuan }}</td>
                         <td>{{ item.bidang_ilmu }}</td>
                         <td>
-                            <span class="badge {% if item.status == 'SK_TERBIT' %}bg-success{% elif item.status == 'REVISI' %}bg-danger{% elif item.status == 'DISETUJUI' %}bg-info text-dark{% elif item.status == 'DRAFT' %}bg-secondary{% else %}bg-primary{% endif %}">
-                                {{ item.get_status_display }}
-                            </span>
+                            {% if item.jalur == 'LEKTOR_KE_ATAS' %}
+                                {% if item.berkas_admin_lengkap %}
+                                    <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i>Berkas Lengkap</span>
+                                {% else %}
+                                    <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Menunggu Admin</span>
+                                {% endif %}
+                            {% else %}
+                                <span class="badge {% if item.status == 'SK_TERBIT' %}bg-success{% elif item.status == 'REVISI' %}bg-danger{% elif item.status == 'DISETUJUI' %}bg-info text-dark{% elif item.status == 'DRAFT' %}bg-secondary{% else %}bg-primary{% endif %}">
+                                    {{ item.get_status_display }}
+                                </span>
+                            {% endif %}
                         </td>
                         <td class="small text-muted">{{ item.updated_at|date:'d M Y' }}</td>
                         <td>

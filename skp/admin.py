@@ -9,11 +9,13 @@ from .models import (
     Dosen,
     PeriodeSKP,
     KegiatanDosen,
+    Notifikasi,
     PejabatPenilaiSKP,
     DokumenSKP,
     PengajuanJAD,
     DokumenJAD,
 )
+from .notifications import kirim_notifikasi
 
 User = get_user_model()
 
@@ -186,9 +188,49 @@ class PeriodeSKPAdmin(admin.ModelAdmin):
             ).order_by('nama_lengkap')
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
+    def save_model(self, request, obj, form, change):
+        old_status = None
+        if change and obj.pk:
+            old_status = (
+                PeriodeSKP.objects.filter(pk=obj.pk)
+                .values_list('status', flat=True)
+                .first()
+            )
+        super().save_model(request, obj, form, change)
+        if obj.status == 'DIBUKA' and old_status != 'DIBUKA' and obj.dosen and obj.dosen.user_id:
+            kirim_notifikasi(
+                obj.dosen.user,
+                kategori='SKP_PERIODE',
+                judul=f'Periode SKP Dibuka: {obj.nama_periode}',
+                pesan=(
+                    f'Admin telah membuka periode {obj.nama_periode} '
+                    f'({obj.tanggal_mulai:%d %b %Y} – {obj.tanggal_selesai:%d %b %Y}). '
+                    'Silakan lengkapi kegiatan SKP Anda.'
+                ),
+                tautan='/periode/',
+            )
+
     @admin.action(description='Ubah status periode terpilih menjadi Dibuka')
     def buka_periode(self, request, queryset):
+        to_notify = list(
+            queryset.exclude(status='DIBUKA')
+            .select_related('dosen__user')
+            .only('id', 'nama_periode', 'tanggal_mulai', 'tanggal_selesai', 'dosen__user_id')
+        )
         updated = queryset.update(status='DIBUKA')
+        for p in to_notify:
+            if p.dosen and p.dosen.user_id:
+                kirim_notifikasi(
+                    p.dosen.user,
+                    kategori='SKP_PERIODE',
+                    judul=f'Periode SKP Dibuka: {p.nama_periode}',
+                    pesan=(
+                        f'Admin telah membuka periode {p.nama_periode} '
+                        f'({p.tanggal_mulai:%d %b %Y} – {p.tanggal_selesai:%d %b %Y}). '
+                        'Silakan lengkapi kegiatan SKP Anda.'
+                    ),
+                    tautan='/periode/',
+                )
         self.message_user(request, f'{updated} periode SKP berhasil dibuka.')
 
     @admin.action(description='Ubah status periode terpilih menjadi Ditutup')

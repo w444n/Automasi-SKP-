@@ -45,7 +45,9 @@ urlpatterns = [
     path('jad/panel-aa/<int:pengajuan_id>/', jad_views.jad_nilai_aa, name='jad_nilai_aa'),
     path('jad/visualisasi/', jad_views.jad_visualisasi, name='jad_visualisasi'),
 
-    # Aset statis & autentikasi
+    # Notifikasi & autentikasi
+    path('notifikasi/<int:notif_id>/baca/', views.baca_notifikasi, name='baca_notifikasi'),
+    path('notifikasi/baca-semua/', views.baca_semua_notifikasi, name='baca_semua_notifikasi'),
     path('aset/bg-kampus.jpg', views.bg_kampus_image, name='bg_kampus_image'),
     path('aset/logo-icon.png', views.logo_icon_png, name='logo_icon_png'),
     path('favicon.ico', views.favicon_ico, name='favicon_ico'),

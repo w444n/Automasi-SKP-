@@ -24,6 +24,7 @@ from .jad_forms import (
     PenilaianAAForm,
 )
 from .models import DokumenJAD, Dosen, PengajuanJAD
+from .notifications import get_admin_users, get_penilai_non_admin_users, kirim_notifikasi
 
 DOC_LABELS = dict(DokumenJAD.JENIS_CHOICES)
 
@@ -237,6 +238,17 @@ def jad_create_or_edit(request, pengajuan_id=None):
             )
             return redirect('jad_list')
 
+    is_new = pengajuan is None
+    was_lengkap = bool(pengajuan.berkas_admin_lengkap) if pengajuan else False
+    old_admin_snapshot = (
+        tuple(
+            getattr(pengajuan, f, None)
+            for f in (PengajuanJAD.ADMIN_TANGGAL_FIELDS + PengajuanJAD.ADMIN_NOMOR_FIELDS)
+        )
+        if pengajuan
+        else None
+    )
+
     form = PengajuanJADForm(
         request.POST or None,
         request.FILES or None,
@@ -284,10 +296,95 @@ def jad_create_or_edit(request, pengajuan_id=None):
                     k.urutan = idx
                     k.save()
 
-            messages.success(
-                request,
-                'Data pengajuan JAD berhasil disimpan. Anda dapat langsung men-generate draft dokumen Word di halaman detail.',
+            now_str = timezone.localtime(timezone.now()).strftime('%d/%m/%Y %H:%M')
+            actor_name = (
+                dosen.nama_lengkap
+                if dosen and not is_admin_user
+                else (request.user.get_full_name() or request.user.username)
             )
+            new_admin_snapshot = tuple(
+                getattr(obj, f, None)
+                for f in (PengajuanJAD.ADMIN_TANGGAL_FIELDS + PengajuanJAD.ADMIN_NOMOR_FIELDS)
+            )
+            admin_berkas_diperbarui = (
+                is_admin_user
+                and obj.berkas_admin_lengkap
+                and (not was_lengkap or new_admin_snapshot != old_admin_snapshot)
+            )
+
+            if is_new and not is_admin_user and obj.jalur == 'LEKTOR_KE_ATAS':
+                riwayat = list(obj.riwayat_proses or [])
+                riwayat.append({
+                    'waktu': now_str,
+                    'oleh': actor_name,
+                    'status': 'Menunggu Admin',
+                    'catatan': 'Usulan disimpan dosen. Menunggu pengisian Tanggal Dokumen & Nomor Surat oleh Admin.',
+                })
+                obj.riwayat_proses = riwayat
+                obj.save(update_fields=['riwayat_proses', 'updated_at'])
+                kirim_notifikasi(
+                    get_admin_users(),
+                    kategori='JAD_BARU',
+                    judul=f'Pengajuan JAD Baru: {target_dosen.nama_lengkap}',
+                    pesan=(
+                        f'Usulan {obj.jabatan_asal or "-"} → {obj.jabatan_tujuan} '
+                        f'({obj.bidang_ilmu}). Silakan lengkapi Tanggal Dokumen & Nomor Surat.'
+                    ),
+                    tautan=f'/admin/jad/{obj.id}/',
+                )
+                messages.success(
+                    request,
+                    'Pengajuan JAD berhasil disimpan dan notifikasi telah dikirim ke Admin. '
+                    '6 berkas Word akan otomatis terbuka setelah Admin melengkapi Tanggal Dokumen & Nomor Surat.',
+                )
+            elif admin_berkas_diperbarui:
+                # Auto-generate 6 berkas Word lengkap ke Arsip saat Admin melengkapi Tanggal & Nomor Surat
+                obj_full = (
+                    PengajuanJAD.objects.select_related('dosen')
+                    .prefetch_related('karya_ilmiah', 'item_pak_prestasi', 'item_konversi_kinerja')
+                    .get(pk=obj.pk)
+                )
+                archived_ok = 0
+                for code in LEKTOR_DOC_CODES:
+                    try:
+                        fname, fbytes = generate_jad_document_bytes(obj_full, code)
+                        _archive_jad_file(obj_full, code, fname, fbytes, request.user)
+                        archived_ok += 1
+                    except Exception:
+                        pass
+
+                riwayat = list(obj.riwayat_proses or [])
+                riwayat.append({
+                    'waktu': now_str,
+                    'oleh': actor_name,
+                    'status': 'Berkas Lengkap',
+                    'catatan': f'Admin melengkapi Tanggal Dokumen & Nomor Surat ({archived_ok} berkas Word otomatis diarsipkan).',
+                })
+                obj.riwayat_proses = riwayat
+                obj.save(update_fields=['riwayat_proses', 'updated_at'])
+
+                if target_dosen.user_id:
+                    kirim_notifikasi(
+                        target_dosen.user,
+                        kategori='JAD_SIAP',
+                        judul=f'Berkas JAD {obj.jabatan_tujuan} Siap Diunduh',
+                        pesan=(
+                            f'Admin telah melengkapi Tanggal Dokumen & Nomor Surat untuk usulan {obj.jabatan_tujuan}. '
+                            'Seluruh 6 berkas Word kini siap diunduh.'
+                        ),
+                        tautan=f'/jad/{obj.id}/',
+                    )
+                messages.success(
+                    request,
+                    'Tanggal Dokumen & Nomor Surat berhasil disimpan, 6 berkas Word otomatis diarsipkan, '
+                    'dan notifikasi telah dikirim ke Dosen.',
+                )
+            else:
+                messages.success(
+                    request,
+                    'Data pengajuan JAD berhasil disimpan.',
+                )
+
             url_name = 'admin_jad_detail' if is_admin_ctx else 'jad_detail'
             return redirect(url_name, pengajuan_id=obj.id)
 
@@ -328,6 +425,7 @@ def jad_detail(request, pengajuan_id):
         arsip_dokumen = [d for d in arsip_dokumen if d.jenis_dokumen not in AA_DOC_CODES]
 
     bisa_download_aa = pengajuan.jalur == 'ASISTEN_AHLI' and bool(is_penilai)
+    bisa_unduh_lektor = bool(is_penilai or pengajuan.berkas_admin_lengkap)
     bisa_unduh_sk_pdf_user = (
         pengajuan.jalur == 'ASISTEN_AHLI'
         and pengajuan.status == 'SK_TERBIT'
@@ -344,6 +442,8 @@ def jad_detail(request, pengajuan_id):
         'konversi_list': list(pengajuan.item_konversi_kinerja.all()),
         'lektor_docs': lektor_docs,
         'aa_docs': aa_docs,
+        'berkas_admin_lengkap': pengajuan.berkas_admin_lengkap,
+        'bisa_unduh_lektor': bisa_unduh_lektor,
         'bisa_download_aa': bisa_download_aa,
         'bisa_unduh_sk_pdf_user': bisa_unduh_sk_pdf_user,
         'arsip_dokumen': arsip_dokumen,
@@ -376,6 +476,20 @@ def jad_submit_aa(request, pengajuan_id):
         })
         pengajuan.riwayat_proses = riwayat
         pengajuan.save(update_fields=['status', 'riwayat_proses', 'updated_at'])
+        kirim_notifikasi(
+            get_admin_users(),
+            kategori='AA_DIAJUKAN',
+            judul=f'Pengajuan Asisten Ahli: {pengajuan.dosen.nama_lengkap}',
+            pesan=f'Pengajuan AA ({pengajuan.bidang_ilmu}) telah dikirim dan menunggu validasi/penilaian.',
+            tautan=f'/admin/jad/{pengajuan.id}/nilai-aa/',
+        )
+        kirim_notifikasi(
+            get_penilai_non_admin_users(),
+            kategori='AA_DIAJUKAN',
+            judul=f'Pengajuan Asisten Ahli: {pengajuan.dosen.nama_lengkap}',
+            pesan=f'Pengajuan AA ({pengajuan.bidang_ilmu}) telah dikirim dan menunggu validasi/penilaian.',
+            tautan=f'/jad/panel-aa/{pengajuan.id}/',
+        )
         messages.success(request, 'Pengajuan Asisten Ahli berhasil dikirim ke Tim Validator & Asesor.')
 
     url_name = 'admin_jad_detail' if is_admin_ctx else 'jad_detail'
@@ -422,6 +536,12 @@ def jad_generate_doc(request, pengajuan_id, jenis_dokumen):
     if code in AA_DOC_CODES and not is_penilai:
         messages.error(request, 'Dokumen format penilaian & SK Asisten Ahli hanya dapat diakses dan diunduh oleh Admin & Tim Penilai AA.')
         return redirect('jad_detail', pengajuan_id=pengajuan.id)
+    if code in LEKTOR_DOC_CODES and not is_penilai and not pengajuan.berkas_admin_lengkap:
+        messages.warning(
+            request,
+            'Berkas pengusulan JAD belum dapat diunduh sebelum Admin melengkapi Tanggal Dokumen & Nomor Surat.',
+        )
+        return redirect('jad_detail', pengajuan_id=pengajuan.id)
 
     filename, data = generate_jad_document_bytes(pengajuan, code)
     _archive_jad_file(pengajuan, code, filename, data, request.user)
@@ -451,6 +571,12 @@ def jad_generate_bundle(request, pengajuan_id, paket):
         raise Http404('Pengajuan JAD tidak ditemukan.')
 
     if paket == 'lektor':
+        if not is_penilai and not pengajuan.berkas_admin_lengkap:
+            messages.warning(
+                request,
+                'Berkas pengusulan JAD belum dapat diunduh sebelum Admin melengkapi Tanggal Dokumen & Nomor Surat.',
+            )
+            return redirect('jad_detail', pengajuan_id=pengajuan.id)
         codes = LEKTOR_DOC_CODES
     elif paket == 'aa':
         if not is_penilai:
@@ -476,9 +602,11 @@ def jad_unduh_arsip(request, dokumen_id):
     if redir:
         return redir
 
-    dok = get_object_or_404(DokumenJAD.objects.select_related('dosen'), pk=dokumen_id)
+    dok = get_object_or_404(DokumenJAD.objects.select_related('dosen', 'pengajuan'), pk=dokumen_id)
     if dok.jenis_dokumen in AA_DOC_CODES and not is_penilai:
         raise Http404('Arsip dokumen tidak ditemukan.')
+    if dok.jenis_dokumen in LEKTOR_DOC_CODES and not is_penilai and not dok.pengajuan.berkas_admin_lengkap:
+        raise Http404('Berkas belum tersedia sebelum Admin melengkapi Tanggal & Nomor Surat.')
     if not is_penilai and (dosen is None or dok.dosen_id != dosen.id):
         raise Http404('Arsip dokumen tidak ditemukan.')
     if not dok.file_dokumen:
@@ -632,6 +760,10 @@ def jad_nilai_aa(request, pengajuan_id):
 
     if request.method == 'POST':
         if form.is_valid() and pak_formset.is_valid() and konv_formset.is_valid():
+            old_status = pengajuan.status
+            old_catatan = pengajuan.catatan_penilai
+            had_sk_pdf = bool(pengajuan.file_sk_aa_pdf)
+
             with transaction.atomic():
                 obj = form.save(commit=False)
                 obj.diproses_oleh = request.user
@@ -662,6 +794,40 @@ def jad_nilai_aa(request, pengajuan_id):
                     if obj.tmt_sk_aa:
                         d.tmt_jabatan_fungsional = obj.tmt_sk_aa
                     d.save(update_fields=['jabatan_fungsional', 'tmt_jabatan_fungsional', 'updated_at'])
+
+            if obj.dosen.user_id and (
+                obj.status != old_status
+                or obj.catatan_penilai != old_catatan
+                or (bool(obj.file_sk_aa_pdf) and not had_sk_pdf)
+            ):
+                if obj.status == 'REVISI':
+                    n_judul = 'Pengajuan Asisten Ahli Perlu Revisi'
+                    n_pesan = (
+                        f'Catatan penilai: {obj.catatan_penilai}'
+                        if obj.catatan_penilai
+                        else 'Silakan periksa kembali kelengkapan pengajuan Asisten Ahli Anda.'
+                    )
+                elif obj.status == 'DISETUJUI':
+                    n_judul = 'Pengajuan Asisten Ahli Disetujui'
+                    n_pesan = 'Pengajuan Asisten Ahli Anda telah disetujui Tim Penilai dan menunggu penerbitan SK Rektor.'
+                elif obj.status == 'SK_TERBIT':
+                    n_judul = 'SK Asisten Ahli Telah Terbit!'
+                    n_pesan = (
+                        'Selamat! SK Asisten Ahli Anda sudah terbit dan file PDF SK siap diunduh di halaman detail.'
+                        if obj.file_sk_aa_pdf
+                        else 'Selamat! Status pengajuan Asisten Ahli Anda telah menjadi SK Terbit.'
+                    )
+                else:
+                    n_judul = f'Status Asisten Ahli: {obj.get_status_display()}'
+                    n_pesan = obj.catatan_penilai or 'Terdapat pembaruan pada pengajuan Asisten Ahli Anda.'
+
+                kirim_notifikasi(
+                    obj.dosen.user,
+                    kategori='AA_STATUS',
+                    judul=n_judul,
+                    pesan=n_pesan,
+                    tautan=f'/jad/{obj.id}/',
+                )
 
             messages.success(
                 request,

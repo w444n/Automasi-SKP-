@@ -37,6 +37,7 @@ from .models import (
     DokumenSKP,
     Dosen,
     KegiatanDosen,
+    Notifikasi,
     PejabatPenilaiSKP,
     PengajuanJAD,
     PeriodeSKP,
@@ -828,3 +829,40 @@ def favicon_ico(request):
 def logout_dosen(request):
     logout(request)
     return redirect('login')
+
+
+def _safe_notif_redirect(target_url, fallback_name):
+    url = (target_url or '').strip()
+    if url.startswith('/') and not url.startswith('//'):
+        return redirect(url)
+    return redirect(fallback_name)
+
+
+def baca_notifikasi(request, notif_id):
+    is_admin_ctx = request.path.startswith('/admin/')
+    if not request.user.is_authenticated:
+        return redirect('admin:login' if is_admin_ctx else 'login')
+
+    notif = get_object_or_404(Notifikasi, pk=notif_id, penerima=request.user)
+    if not notif.sudah_dibaca:
+        notif.sudah_dibaca = True
+        notif.save(update_fields=['sudah_dibaca'])
+
+    fallback = 'admin:index' if is_admin_ctx else 'dashboard'
+    return _safe_notif_redirect(notif.tautan, fallback)
+
+
+@require_POST
+def baca_semua_notifikasi(request):
+    is_admin_ctx = request.path.startswith('/admin/')
+    if not request.user.is_authenticated:
+        return redirect('admin:login' if is_admin_ctx else 'login')
+
+    Notifikasi.objects.filter(penerima=request.user, sudah_dibaca=False).update(sudah_dibaca=True)
+    fallback = 'admin:index' if is_admin_ctx else 'dashboard'
+    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or ''
+    if next_url.startswith('http://') or next_url.startswith('https://'):
+        from urllib.parse import urlsplit
+        parsed = urlsplit(next_url)
+        next_url = parsed.path + (f'?{parsed.query}' if parsed.query else '')
+    return _safe_notif_redirect(next_url, fallback)

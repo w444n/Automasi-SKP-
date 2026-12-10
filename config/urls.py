@@ -3,10 +3,12 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
-from skp import jad_views
+from skp import jad_views, views
 
 urlpatterns = [
-    # Rute JAD khusus konteks Admin (menggunakan sesi cookie /admin yang terpisah)
+    # Rute JAD & Notifikasi khusus konteks Admin (menggunakan sesi cookie /admin yang terpisah)
+    path('admin/notifikasi/<int:notif_id>/baca/', views.baca_notifikasi, name='admin_baca_notifikasi'),
+    path('admin/notifikasi/baca-semua/', views.baca_semua_notifikasi, name='admin_baca_semua_notifikasi'),
     path('admin/jad/visualisasi/', jad_views.jad_visualisasi, name='admin_jad_visualisasi'),
     path('admin/jad/panel-aa/', jad_views.jad_panel_aa, name='admin_jad_panel_aa'),
     path('admin/jad/buat/', jad_views.jad_create_or_edit, name='admin_jad_create'),

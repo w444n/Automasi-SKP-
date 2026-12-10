@@ -78,22 +78,57 @@
 <!-- 6 Berkas Word Pengusulan -->
 <div class="card card-skp p-4 bg-white mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 class="h6 fw-bold mb-0"><i class="bi bi-file-earmark-word-fill ic-word me-2"></i>Berkas Pengusulan JAD (6 Word)</h2>
-        <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_generate_bundle' pengajuan.id 'lektor' %}{% else %}{% url 'jad_generate_bundle' pengajuan.id 'lektor' %}{% endif %}" data-no-loader="1">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-file-earmark-zip-fill me-1" style="color: #FCD34D;"></i>Unduh Semua (.ZIP)</button>
-        </form>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h2 class="h6 fw-bold mb-0"><i class="bi bi-file-earmark-word-fill ic-word me-2"></i>Berkas Pengusulan JAD (6 Word)</h2>
+            {% if berkas_admin_lengkap %}
+                <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i>Tanggal &amp; No. Surat Lengkap</span>
+            {% else %}
+                <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Menunggu Tanggal &amp; No. Surat Admin</span>
+            {% endif %}
+        </div>
+        {% if bisa_unduh_lektor %}
+            <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_generate_bundle' pengajuan.id 'lektor' %}{% else %}{% url 'jad_generate_bundle' pengajuan.id 'lektor' %}{% endif %}" data-no-loader="1">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-file-earmark-zip-fill me-1" style="color: #FCD34D;"></i>Unduh Semua (.ZIP)</button>
+            </form>
+        {% else %}
+            <button type="button" class="btn btn-outline-secondary btn-sm" disabled><i class="bi bi-lock-fill me-1"></i>Unduh Semua (.ZIP)</button>
+        {% endif %}
     </div>
+
+    {% if not berkas_admin_lengkap %}
+        {% if is_admin_user %}
+            <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 mb-3 small">
+                <div>
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    <strong>Tanggal Dokumen &amp; Nomor Surat belum dilengkapi.</strong> Lengkapi di halaman Edit agar 6 berkas Word otomatis terarsip dan terbuka untuk diunduh Dosen.
+                </div>
+                <a href="{% if is_admin_ctx %}{% url 'admin_jad_edit' pengajuan.id %}{% else %}{% url 'jad_edit' pengajuan.id %}{% endif %}" class="btn btn-warning btn-sm fw-semibold text-dark text-nowrap">
+                    <i class="bi bi-pencil-square me-1"></i>Lengkapi Tanggal &amp; No. Surat
+                </a>
+            </div>
+        {% elif not bisa_unduh_lektor %}
+            <div class="alert alert-warning py-2 px-3 mb-3 small">
+                <i class="bi bi-lock-fill me-1"></i>
+                <strong>Menunggu Pengisian Tanggal Dokumen &amp; Nomor Surat oleh Admin.</strong>
+                Pengajuan Anda sudah tersimpan dan notifikasi telah dikirim ke Admin LSU. Tombol unduh 6 berkas Word akan otomatis aktif (dan notifikasi masuk ke akun Anda) setelah Admin melengkapinya.
+            </div>
+        {% endif %}
+    {% endif %}
 
     <div class="row g-2">
         {% for code, label in lektor_docs %}
             <div class="col-md-6">
-                <div class="border rounded-3 px-3 py-2 d-flex justify-content-between align-items-center gap-2 h-100">
+                <div class="border rounded-3 px-3 py-2 d-flex justify-content-between align-items-center gap-2 h-100 {% if not bisa_unduh_lektor %}bg-light opacity-75{% endif %}">
                     <span class="small fw-medium">{{ forloop.counter }}. {{ label }}</span>
-                    <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_generate_doc' pengajuan.id code %}{% else %}{% url 'jad_generate_doc' pengajuan.id code %}{% endif %}" data-no-loader="1">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-outline-word btn-sm text-nowrap"><i class="bi bi-file-earmark-word-fill ic-word me-1"></i>Word</button>
-                    </form>
+                    {% if bisa_unduh_lektor %}
+                        <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_generate_doc' pengajuan.id code %}{% else %}{% url 'jad_generate_doc' pengajuan.id code %}{% endif %}" data-no-loader="1">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-word btn-sm text-nowrap"><i class="bi bi-file-earmark-word-fill ic-word me-1"></i>Word</button>
+                        </form>
+                    {% else %}
+                        <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" disabled><i class="bi bi-lock-fill me-1"></i>Terkunci</button>
+                    {% endif %}
                 </div>
             </div>
         {% endfor %}

@@ -919,6 +919,29 @@ class PengajuanJAD(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    ADMIN_TANGGAL_FIELDS = (
+        'tanggal_ba_komite',
+        'tanggal_pakta_keabsahan',
+        'tanggal_pakta_validasi',
+        'tanggal_ba_senat',
+        'tanggal_surat_pengantar',
+        'tanggal_pernyataan_pimpinan',
+    )
+    ADMIN_NOMOR_FIELDS = (
+        'nomor_ba_komite',
+        'nomor_ba_senat',
+        'nomor_sper_validasi',
+        'nomor_sper_pimpinan',
+        'nomor_surat_pengantar',
+    )
+
+    @property
+    def berkas_admin_lengkap(self):
+        """True jika Admin sudah mengisi Tanggal Dokumen dan Nomor Surat pengajuan JAD."""
+        has_tgl = any(getattr(self, f, None) for f in self.ADMIN_TANGGAL_FIELDS)
+        has_no = any((getattr(self, f, '') or '').strip() for f in self.ADMIN_NOMOR_FIELDS)
+        return has_tgl and has_no
+
     class Meta:
         ordering = ['-updated_at', '-id']
         verbose_name = 'Pengajuan JAD'
@@ -1091,3 +1114,42 @@ class DokumenJAD(models.Model):
 
     def __str__(self):
         return f"{self.get_jenis_dokumen_display()} - {self.dosen.nama_lengkap}"
+
+
+class Notifikasi(models.Model):
+    """Notifikasi dua arah (Dosen ↔ Admin/Tim Penilai) untuk pemantauan JAD & SKP."""
+
+    KATEGORI_CHOICES = [
+        ('JAD_BARU', 'Pengajuan JAD Baru'),
+        ('JAD_SIAP', 'Berkas JAD Siap Unduh'),
+        ('AA_DIAJUKAN', 'Pengajuan Asisten Ahli'),
+        ('AA_STATUS', 'Update Status Asisten Ahli'),
+        ('SKP_PERIODE', 'Periode SKP Dibuka'),
+        ('INFO', 'Informasi Sistem'),
+    ]
+
+    penerima = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='notifikasi_masuk',
+    )
+    kategori = models.CharField(max_length=25, choices=KATEGORI_CHOICES, default='INFO')
+    judul = models.CharField(max_length=160)
+    pesan = models.TextField(blank=True, default='')
+    tautan = models.CharField(max_length=300, blank=True, default='')
+    sudah_dibaca = models.BooleanField(default=False)
+    dibuat_pada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-dibuat_pada', '-id']
+        verbose_name = 'Notifikasi'
+        verbose_name_plural = 'Notifikasi'
+        indexes = [
+            models.Index(
+                fields=['penerima', 'sudah_dibaca', '-dibuat_pada'],
+                name='idx_notif_penerima_baca',
+            ),
+        ]
+
+    def __str__(self):
+        return f"[{self.get_kategori_display()}] {self.judul} -> {self.penerima}"
