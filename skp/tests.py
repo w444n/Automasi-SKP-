@@ -1642,8 +1642,11 @@ class JADEcosystemTests(TestCase):
         self.assertContains(r_login, 'Butuh Bantuan Atau Lupa Password?')
         self.assertContains(r_login, 'id="modalBantuanLogin"')
         self.assertContains(r_login, 'lsu@nusaputra.ac.id')
-        self.assertContains(r_login, '085720952798')
+        self.assertContains(r_login, '085720951798')
+        self.assertContains(r_login, 'https://wa.me/6285720951798')
         self.assertContains(r_login, 'Ruangan LSU Lt. 6 Gedung B Universitas Nusa Putra')
+        self.assertContains(r_login, 'Created By maulidyuswan.vercel.app')
+        self.assertContains(r_login, 'https://maulidyuswan.vercel.app')
 
         # 2. Dashboard Dosen memiliki dropdown identitas ringkas di navbar, tanpa tombol dobel Opsi Akun
         self.client.force_login(self.user_dosen)
