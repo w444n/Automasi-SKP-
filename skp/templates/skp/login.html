@@ -1,6 +1,6 @@
 {% extends 'skp/base.html' %}
 
-{% block title %}Login · Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra{% endblock %}
+{% block title %}Login · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -87,6 +87,25 @@
         border-color: rgba(255, 255, 255, 0.4);
     }
 
+    .login-help-link {
+        color: rgba(255, 255, 255, 0.95);
+        text-decoration: none;
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+        background: transparent;
+        border: none;
+        padding: 4px 8px;
+        border-radius: 8px;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .login-help-link:hover {
+        color: #FFFFFF;
+        background: rgba(255, 255, 255, 0.14);
+        text-decoration: underline;
+    }
+
     footer {
         background: rgba(0, 0, 0, 0.62) !important;
         color: rgba(255, 255, 255, 0.92) !important;
@@ -144,9 +163,61 @@
                 </div>
 
                 <button type="submit" class="btn btn-primary login-glass-btn w-100 py-2 fw-semibold">
-                    Masuk
+                    <i class="bi bi-box-arrow-in-right me-1"></i>Masuk
                 </button>
             </form>
+
+            <div class="text-center mt-3">
+                <button type="button" class="login-help-link" data-bs-toggle="modal" data-bs-target="#modalBantuanLogin">
+                    <i class="bi bi-question-circle-fill me-1" style="color: #FDE68A;"></i>Butuh Bantuan Atau Lupa Password?
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pop-Up Bantuan & Lupa Password -->
+<div class="modal fade" id="modalBantuanLogin" tabindex="-1" aria-labelledby="modalBantuanLoginLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
+            <div class="modal-header text-white" style="background: linear-gradient(135deg, #5C1136 0%, #7E1A4C 100%);">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-headset fs-5" style="color: #FCD34D;"></i>
+                    <h5 class="modal-title fw-bold mb-0" id="modalBantuanLoginLabel">Bantuan &amp; Lupa Password</h5>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="small text-muted mb-3">
+                    Jika Anda lupa password atau mengalami kendala saat masuk ke portal, silakan hubungi Layanan Sumber Daya Universitas (LSU) melalui saluran berikut:
+                </p>
+                <div class="d-flex flex-column gap-2">
+                    <a href="mailto:lsu@nusaputra.ac.id" class="border rounded-3 p-3 d-flex align-items-center gap-3 text-decoration-none text-dark bg-light">
+                        <span class="icon-badge icon-badge--word"><i class="bi bi-envelope-fill"></i></span>
+                        <div>
+                            <div class="small text-muted">1. Kirim Pesan ke Email</div>
+                            <div class="fw-semibold text-primary">lsu@nusaputra.ac.id</div>
+                        </div>
+                    </a>
+                    <a href="https://wa.me/6285720952798" target="_blank" rel="noopener" class="border rounded-3 p-3 d-flex align-items-center gap-3 text-decoration-none text-dark bg-light">
+                        <span class="icon-badge icon-badge--check"><i class="bi bi-whatsapp"></i></span>
+                        <div>
+                            <div class="small text-muted">2. Kirim Pesan ke WhatsApp</div>
+                            <div class="fw-semibold text-success">085720952798</div>
+                        </div>
+                    </a>
+                    <div class="border rounded-3 p-3 d-flex align-items-center gap-3 bg-light">
+                        <span class="icon-badge icon-badge--folder"><i class="bi bi-geo-alt-fill"></i></span>
+                        <div>
+                            <div class="small text-muted">3. Layanan Tatap Muka</div>
+                            <div class="fw-semibold text-dark">Ruangan LSU Lt. 6 Gedung B Universitas Nusa Putra</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-white">
+                <button type="button" class="btn btn-primary btn-sm px-4" data-bs-dismiss="modal">Tutup</button>
+            </div>
         </div>
     </div>
 </div>

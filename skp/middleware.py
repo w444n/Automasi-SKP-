@@ -85,3 +85,48 @@ class SeparateAdminSessionMiddleware(SessionMiddleware):
         from django.utils.http import http_date
 
         return http_date(time.time() + max_age)
+
+
+class NoCacheAuthenticatedMiddleware:
+    """
+    Mencegah browser menyimpan halaman terautentikasi pada HTTP cache / bfcache
+    sehingga tombol Back setelah logout wajib memuat ulang dari server dan
+    diarahkan kembali ke halaman login.
+    """
+
+    PUBLIC_ASSET_PREFIXES = ('/static/', '/media/', '/assets/', '/favicon.ico')
+    PROTECTED_PREFIXES = (
+        '/admin',
+        '/dashboard',
+        '/jad',
+        '/periode',
+        '/kegiatan',
+        '/rekap',
+        '/generate',
+        '/profil',
+        '/riwayat',
+        '/unduh',
+        '/ganti-password',
+        '/logout',
+        '/login',
+    )
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        path = request.path or ''
+        if path.startswith(self.PUBLIC_ASSET_PREFIXES):
+            return response
+
+        existing_cc = response.get('Cache-Control', '')
+        if 'immutable' in existing_cc:
+            return response
+
+        is_auth = getattr(getattr(request, 'user', None), 'is_authenticated', False)
+        if is_auth or path == '/' or path.startswith(self.PROTECTED_PREFIXES):
+            response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0, private'
+            response['Pragma'] = 'no-cache'
+            response['Expires'] = '0'
+        return response

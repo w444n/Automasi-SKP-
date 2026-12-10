@@ -1,0 +1,371 @@
+{% extends 'skp/jad/_nav_wrapper.html' %}
+
+{% block title %}Penilaian Asisten Ahli · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
+
+{% block content %}
+<div class="card card-skp p-4 bg-white mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="badge bg-warning text-dark">Penilaian Asisten Ahli</span>
+                <span class="badge {% if pengajuan.status == 'SK_TERBIT' %}bg-success{% else %}bg-primary{% endif %}">{{ pengajuan.get_status_display }}</span>
+            </div>
+            <h1 class="h4 fw-bold mb-0">{{ target_dosen.nama_lengkap }}</h1>
+            <div class="text-muted small">{{ pengajuan.bidang_ilmu }} · {{ pengajuan.prodi|default:target_dosen.homebase_prodi|default:'-' }}</div>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% if is_admin_ctx %}{% url 'admin_jad_detail' pengajuan.id %}{% else %}{% url 'jad_detail' pengajuan.id %}{% endif %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-text me-1"></i>Berkas Usulan</a>
+            <a href="{% if is_admin_ctx %}{% url 'admin_jad_panel_aa' %}{% else %}{% url 'jad_panel_aa' %}{% endif %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Kembali</a>
+        </div>
+    </div>
+</div>
+
+<!-- Live KPI Angka Kredit -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card card-skp p-3 bg-white h-100">
+            <div class="text-muted small">AK Prestasi</div>
+            <div class="stat-value" id="liveTotalPrestasi">{{ pengajuan.total_ak_prestasi }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-skp p-3 bg-white h-100">
+            <div class="text-muted small">AK Konversi</div>
+            <div class="stat-value" id="liveTotalKonversi">{{ pengajuan.total_ak_konversi }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-skp p-3 bg-white h-100">
+            <div class="text-muted small">Total AK</div>
+            <div class="stat-value text-success" id="liveTotalKumulatif">{{ pengajuan.total_ak_kumulatif }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-skp p-3 bg-white h-100">
+            <div class="text-muted small">Kelebihan AK</div>
+            <div class="stat-value" id="liveKelebihanAk">{{ pengajuan.kelebihan_ak }}</div>
+        </div>
+    </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+
+    {% if form.errors or pak_formset.errors or konv_formset.errors %}
+        <div class="alert alert-danger py-2 px-3 small mb-3">
+            <strong>Mohon periksa isian berikut:</strong>
+            {% for field, errs in form.errors.items %}
+                <div>{{ errs|join:', ' }}</div>
+            {% endfor %}
+            {{ form.non_field_errors }}
+        </div>
+    {% endif %}
+
+    <!-- 1. PAK Prestasi -->
+    <div class="card card-skp p-4 bg-white mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="section-label mb-0">1. PAK Prestasi</div>
+            <button type="button" id="btnAddPak" class="btn btn-outline-primary btn-sm">+ Tahun</button>
+        </div>
+        {{ pak_formset.management_form }}
+        <div class="table-responsive mb-3">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 100px;">Tahun</th>
+                        <th style="width: 160px;">Batasan AK</th>
+                        <th style="width: 150px;">AK Prestasi</th>
+                        <th>Keterangan</th>
+                        <th style="width: 65px;">Hapus</th>
+                    </tr>
+                </thead>
+                <tbody id="pakTbody">
+                    {% for pf in pak_formset %}
+                        <tr>
+                            <td>{{ pf.id }}{{ pf.tahun }}</td>
+                            <td>{{ pf.batasan_ak }}</td>
+                            <td>{{ pf.ak_prestasi }}</td>
+                            <td>{{ pf.keterangan }}</td>
+                            <td class="text-center">{% if pf.instance.pk %}{{ pf.DELETE }}{% else %}<button type="button" class="btn btn-outline-danger btn-sm btn-del-row">×</button>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Proporsi Penelitian</label>
+                {{ form.proporsi_penelitian_aa }}
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold mb-1">Kesimpulan</label>
+                {{ form.kesimpulan_pak_prestasi }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Tanggal PAK Prestasi</label>
+                {{ form.tanggal_pak_prestasi }}
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Konversi Predikat Kinerja -->
+    <div class="card card-skp p-4 bg-white mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="section-label mb-0">2. Konversi Predikat Kinerja</div>
+            <button type="button" id="btnAddKonv" class="btn btn-outline-primary btn-sm">+ Baris</button>
+        </div>
+        {{ konv_formset.management_form }}
+        <div class="table-responsive mb-3">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 190px;">Predikat</th>
+                        <th style="width: 130px;">Prosentase</th>
+                        <th style="width: 150px;">Koefisien</th>
+                        <th style="width: 170px;">AK Didapat</th>
+                        <th style="width: 65px;">Hapus</th>
+                    </tr>
+                </thead>
+                <tbody id="konvTbody">
+                    {% for kf in konv_formset %}
+                        <tr>
+                            <td>{{ kf.id }}{{ kf.predikat }}</td>
+                            <td>{{ kf.prosentase }}</td>
+                            <td>{{ kf.koefisien }}</td>
+                            <td>{{ kf.angka_kredit }}</td>
+                            <td class="text-center">{% if kf.instance.pk %}{{ kf.DELETE }}{% else %}<button type="button" class="btn btn-outline-danger btn-sm btn-del-row">×</button>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold mb-1">Periode Konversi</label>
+                {{ form.periode_konversi }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">No. Konversi AK</label>
+                {{ form.nomor_konversi_ak }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Tanggal Konversi</label>
+                {{ form.tanggal_konversi_ak }}
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Akumulasi AK & Penerbitan SK -->
+    <div class="card card-skp p-4 bg-white mb-4">
+        <div class="section-label mb-3">3. Akumulasi AK &amp; SK Rektor</div>
+        <div class="row g-3 mb-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Masa Penilaian</label>
+                {{ form.masa_penilaian_ak }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Masa Kerja Jabatan</label>
+                {{ form.masa_kerja_jabatan }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">AK Pendidikan</label>
+                {{ form.ak_pendidikan_formal }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">AK Minimal</label>
+                {{ form.ak_minimal_jenjang }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">No. PAK Kumulatif</label>
+                {{ form.nomor_pak_kumulatif }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Tanggal Akumulasi</label>
+                {{ form.tanggal_akumulasi_ak }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">No. BA Senat</label>
+                {{ form.nomor_ba_senat }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Tanggal BA Senat</label>
+                {{ form.tanggal_ba_senat }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">No. SK Rektor</label>
+                {{ form.nomor_sk_rektor }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Tanggal SK Rektor</label>
+                {{ form.tanggal_sk_rektor }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1 text-primary">TMT Asisten Ahli</label>
+                {{ form.tmt_sk_aa }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1 text-primary">Status Pengajuan</label>
+                {{ form.status }}
+            </div>
+            {% if is_admin_user %}
+            <div class="col-12">
+                <div class="border rounded-3 p-3 bg-light">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <label class="form-label small fw-semibold mb-0 text-dark" for="{{ form.file_sk_aa_pdf.id_for_label }}">
+                            <i class="bi bi-file-earmark-pdf-fill ic-pdf me-1"></i>Upload SK Asisten Ahli (PDF, Maks. 10 MB · Khusus Admin)
+                        </label>
+                        {% if pengajuan.file_sk_aa_pdf %}
+                            <a href="{% if is_admin_ctx %}{% url 'admin_jad_unduh_sk_aa_pdf' pengajuan.id %}{% else %}{% url 'jad_unduh_sk_aa_pdf' pengajuan.id %}{% endif %}" class="btn btn-outline-danger btn-sm" download>
+                                <i class="bi bi-file-earmark-pdf-fill me-1"></i>Unduh SK PDF Saat Ini
+                            </a>
+                        {% endif %}
+                    </div>
+                    {{ form.file_sk_aa_pdf }}
+                    {% for e in form.file_sk_aa_pdf.errors %}
+                        <div class="text-danger small mt-1">{{ e }}</div>
+                    {% endfor %}
+                    <div id="skPdfClientError" class="text-danger small mt-1 d-none"></div>
+                    <div class="form-text small">Format PDF (maksimal 10 MB). Otomatis tampil untuk diunduh dosen setelah status diubah ke <strong>SK Terbit</strong>.</div>
+                </div>
+            </div>
+            {% endif %}
+            <div class="col-12">
+                <label class="form-label small fw-semibold mb-1">Catatan</label>
+                {{ form.catatan_penilai }}
+            </div>
+            <div class="col-12">
+                <div class="form-check">
+                    {{ form.sinkron_profil_sk }}
+                    <label class="form-check-label small" for="{{ form.sinkron_profil_sk.id_for_label }}">
+                        Update otomatis Jabatan &amp; TMT JAD dosen saat status SK Terbit
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2-circle me-1"></i>Simpan Penilaian</button>
+    </div>
+</form>
+
+{% if is_penilai_aa %}
+<!-- Generate 4 Dokumen AA (Khusus 4 Akun Admin & Tim Penilai AA) -->
+<div class="card card-skp p-4 bg-white">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="section-label mb-0"><i class="bi bi-file-earmark-word-fill ic-word me-1"></i>Cetak 4 Dokumen Penetapan &amp; SK AA</div>
+        <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_generate_bundle' pengajuan.id 'aa' %}{% else %}{% url 'jad_generate_bundle' pengajuan.id 'aa' %}{% endif %}" data-no-loader="1">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-file-earmark-zip-fill me-1" style="color: #FDE68A;"></i>Unduh Semua (.ZIP)</button>
+        </form>
+    </div>
+    <div class="row g-2">
+        {% for code, label in aa_docs %}
+            <div class="col-md-6">
+                <div class="border rounded-3 px-3 py-2 d-flex justify-content-between align-items-center gap-2 h-100">
+                    <span class="small fw-medium">{{ forloop.counter }}. {{ label }}</span>
+                    <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_generate_doc' pengajuan.id code %}{% else %}{% url 'jad_generate_doc' pengajuan.id code %}{% endif %}" data-no-loader="1">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-word btn-sm text-nowrap"><i class="bi bi-file-earmark-word-fill ic-word me-1"></i>Word</button>
+                    </form>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<template id="emptyPakTpl">
+    <tr>
+        <td>{{ pak_formset.empty_form.id }}{{ pak_formset.empty_form.tahun }}</td>
+        <td>{{ pak_formset.empty_form.batasan_ak }}</td>
+        <td>{{ pak_formset.empty_form.ak_prestasi }}</td>
+        <td>{{ pak_formset.empty_form.keterangan }}</td>
+        <td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm btn-del-row">×</button></td>
+    </tr>
+</template>
+
+<template id="emptyKonvTpl">
+    <tr>
+        <td>{{ konv_formset.empty_form.id }}{{ konv_formset.empty_form.predikat }}</td>
+        <td>{{ konv_formset.empty_form.prosentase }}</td>
+        <td>{{ konv_formset.empty_form.koefisien }}</td>
+        <td>{{ konv_formset.empty_form.angka_kredit }}</td>
+        <td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm btn-del-row">×</button></td>
+    </tr>
+</template>
+
+<script>
+(function () {
+    const predikatPct = { 'Baik Sekali': '150%', 'Baik': '100%', 'Cukup': '75%', 'Kurang': '50%' };
+    function recalcLive() {
+        let sumPak = 0, sumKonv = 0;
+        document.querySelectorAll('.js-ak-prestasi').forEach(function (el) {
+            const delCb = el.closest('tr') && el.closest('tr').querySelector('input[type="checkbox"][name$="-DELETE"]');
+            if (delCb && delCb.checked) return;
+            sumPak += parseFloat(el.value || '0') || 0;
+        });
+        document.querySelectorAll('.js-ak-konversi').forEach(function (el) {
+            const delCb = el.closest('tr') && el.closest('tr').querySelector('input[type="checkbox"][name$="-DELETE"]');
+            if (delCb && delCb.checked) return;
+            sumKonv += parseFloat(el.value || '0') || 0;
+        });
+        const akPend = parseFloat((document.getElementById('id_ak_pendidikan_formal') || {}).value || '150') || 0;
+        const akMin = parseFloat((document.getElementById('id_ak_minimal_jenjang') || {}).value || '150') || 150;
+        const total = sumPak + sumKonv + akPend;
+        document.getElementById('liveTotalPrestasi').textContent = sumPak.toFixed(2);
+        document.getElementById('liveTotalKonversi').textContent = sumKonv.toFixed(2);
+        document.getElementById('liveTotalKumulatif').textContent = total.toFixed(2);
+        document.getElementById('liveKelebihanAk').textContent = Math.max(0, total - akMin).toFixed(2);
+    }
+    function wireFormset(btnId, tbodyId, totalId, tplId) {
+        const btn = document.getElementById(btnId), tbody = document.getElementById(tbodyId),
+              totalEl = document.getElementById(totalId), tpl = document.getElementById(tplId);
+        if (!btn || !tbody || !totalEl || !tpl) return;
+        btn.addEventListener('click', function () {
+            const idx = parseInt(totalEl.value, 10);
+            tbody.insertAdjacentHTML('beforeend', tpl.innerHTML.replace(/__prefix__/g, String(idx)));
+            totalEl.value = String(idx + 1);
+        });
+        tbody.addEventListener('click', function (e) {
+            if (e.target.classList.contains('btn-del-row')) {
+                const row = e.target.closest('tr');
+                if (row && tbody.querySelectorAll('tr').length > 1) { row.remove(); recalcLive(); }
+            }
+        });
+    }
+    wireFormset('btnAddPak', 'pakTbody', 'id_pak-TOTAL_FORMS', 'emptyPakTpl');
+    wireFormset('btnAddKonv', 'konvTbody', 'id_konv-TOTAL_FORMS', 'emptyKonvTpl');
+    document.addEventListener('input', function (e) {
+        if (e.target.classList.contains('js-ak-prestasi') || e.target.classList.contains('js-ak-konversi') || e.target.id === 'id_ak_pendidikan_formal' || e.target.id === 'id_ak_minimal_jenjang') recalcLive();
+    });
+    document.addEventListener('change', function (e) {
+        if (e.target.classList.contains('js-predikat-select')) {
+            const pctInput = e.target.closest('tr') && e.target.closest('tr').querySelector('.js-prosentase');
+            if (pctInput && predikatPct[e.target.value]) pctInput.value = predikatPct[e.target.value];
+        }
+        if (e.target.type === 'checkbox') recalcLive();
+    });
+
+    const skPdfInput = document.getElementById('id_file_sk_aa_pdf');
+    const skPdfErr = document.getElementById('skPdfClientError');
+    if (skPdfInput && skPdfErr) {
+        skPdfInput.addEventListener('change', function () {
+            skPdfErr.classList.add('d-none');
+            skPdfErr.textContent = '';
+            const f = skPdfInput.files && skPdfInput.files[0];
+            if (!f) return;
+            if (!f.name.toLowerCase().endsWith('.pdf')) {
+                skPdfErr.textContent = 'File harus berformat PDF (.pdf).';
+                skPdfErr.classList.remove('d-none');
+                skPdfInput.value = '';
+                return;
+            }
+            if (f.size > 10 * 1024 * 1024) {
+                skPdfErr.textContent = 'Ukuran file melebihi batas maksimal 10 MB.';
+                skPdfErr.classList.remove('d-none');
+                skPdfInput.value = '';
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

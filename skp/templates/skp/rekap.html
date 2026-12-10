@@ -5,14 +5,14 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
-        <h1 class="h4 fw-bold mb-1">Rekap SKP</h1>
+        <h1 class="h4 fw-bold mb-1"><i class="bi bi-file-earmark-bar-graph-fill ic-rekap me-2"></i>Rekap SKP</h1>
         <p class="text-muted small mb-0">
             {{ periode.nama_periode }} · {{ periode.tanggal_mulai|date:'d M Y' }} – {{ periode.tanggal_selesai|date:'d M Y' }}
         </p>
     </div>
     <div class="d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" href="{% url 'periode_skp' %}">Daftar Periode</a>
-        <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}">Kembali ke Dashboard</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'periode_skp' %}"><i class="bi bi-calendar-check-fill ic-calendar me-1"></i>Daftar Periode</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}"><i class="bi bi-arrow-left me-1"></i>Dashboard</a>
     </div>
 </div>
 
@@ -53,8 +53,8 @@
         </div>
         <form method="post" action="{% url 'generate_skp' periode.id %}">
             {% csrf_token %}
-            <button type="submit" class="btn btn-primary fw-semibold">
-                Buat & Unduh Dokumen SKP (Word)
+            <button type="submit" class="btn fw-semibold text-white" style="background-color: #2B579A; border-color: #2B579A;">
+                <i class="bi bi-file-earmark-word-fill me-1"></i>Buat &amp; Unduh Dokumen SKP (Word)
             </button>
         </form>
     </div>

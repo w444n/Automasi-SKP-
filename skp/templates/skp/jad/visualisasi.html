@@ -1,0 +1,600 @@
+{% extends 'skp/jad/_nav_wrapper.html' %}
+
+{% block title %}Visualisasi Jabatan Akademik Dosen · Universitas Nusa Putra{% endblock %}
+
+{% block extra_css %}
+<style>
+    .jad-slice-pill {
+        border: 1px solid #ECE4E7;
+        border-radius: 10px;
+        padding: 10px 14px;
+        background: #FFFFFF;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        text-align: left;
+        width: 100%;
+    }
+    .jad-slice-pill:hover {
+        border-color: #7E1A4C;
+        background: #FDF2F8;
+    }
+    .jad-slice-pill.is-active {
+        border-color: #7E1A4C;
+        background: #FDF2F8;
+        box-shadow: 0 0 0 2px rgba(126, 26, 76, 0.18);
+    }
+    .jad-color-dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        display: inline-block;
+        flex-shrink: 0;
+    }
+    .kpi-click {
+        cursor: pointer;
+        transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .kpi-click:hover {
+        border-color: #7E1A4C;
+        transform: translateY(-1px);
+    }
+    #jadPieChart {
+        cursor: pointer;
+        max-height: 310px;
+    }
+    #jadTrendLineChart {
+        cursor: pointer;
+        max-height: 320px;
+    }
+    .jad-slide-tabs {
+        display: inline-flex;
+        background: #F4F1F3;
+        padding: 3px;
+        border-radius: 10px;
+        gap: 4px;
+    }
+    .jad-slide-tab {
+        border: none;
+        background: transparent;
+        color: #4B5563;
+        font-size: 0.82rem;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .jad-slide-tab.is-active {
+        background: #7E1A4C;
+        color: #FFFFFF;
+        box-shadow: 0 2px 6px rgba(126, 26, 76, 0.22);
+    }
+    .jad-slide-pane {
+        display: none;
+    }
+    .jad-slide-pane.is-active {
+        display: block;
+        animation: jadSlideFade 0.22s ease;
+    }
+    @keyframes jadSlideFade {
+        from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .jad-trend-stat {
+        border: 1px solid #ECE4E7;
+        border-radius: 10px;
+        padding: 10px 14px;
+        background: #FCF9FA;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0"><i class="bi bi-pie-chart-fill ic-chart me-2"></i>Visualisasi Jabatan Akademik Dosen</h1>
+    <div class="d-flex flex-wrap gap-2">
+        {% if can_edit_admin %}
+            <a href="{% url 'admin:skp_dosen_add' %}" class="btn btn-primary btn-sm"><i class="bi bi-person-plus-fill me-1"></i>Tambah Dosen</a>
+            <a href="{% url 'admin:skp_dosen_changelist' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-person-vcard-fill ic-dosen me-1"></i>Data Dosen</a>
+        {% endif %}
+        <a href="{% if is_admin_ctx %}{% url 'admin_jad_panel_aa' %}{% else %}{% url 'jad_panel_aa' %}{% endif %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-clipboard2-check-fill ic-check me-1"></i>Panel JAD</a>
+    </div>
+</div>
+
+<!-- 4 KPI Ringkas -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card card-skp p-3 bg-white h-100 kpi-click" onclick="window.jadResetAll()">
+            <div class="text-muted small">Total Dosen</div>
+            <div class="stat-value">{{ total_dosen }}</div>
+            <div class="small text-muted">{{ persen_jafung }}% berjabatan</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card card-skp p-3 bg-white h-100 kpi-click" onclick="window.jadSetStatusFilter('MEMENUHI')">
+            <div class="text-muted small">Siap Naik (≥ 2 Thn)</div>
+            <div class="stat-value text-success">{{ memenuhi_count }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card card-skp p-3 bg-white h-100 kpi-click" onclick="window.jadSetStatusFilter('MENDEKATI')">
+            <div class="text-muted small">Mendekati 2 Tahun</div>
+            <div class="stat-value text-warning">{{ mendekati_count }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card card-skp p-3 bg-white h-100 kpi-click" onclick="window.jadSetStatusFilter('BELUM_ADA_TMT')">
+            <div class="text-muted small">TMT JAD Kosong</div>
+            <div class="stat-value text-secondary">{{ tanpa_tmt_count }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Visualisasi 2 Slide: Slide 1 Pie Chart | Slide 2 Line Chart Tren Kenaikan JAD per Tahun -->
+<div class="card card-skp p-4 bg-white mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom">
+        <div class="jad-slide-tabs" role="tablist" aria-label="Pilihan Grafik Visualisasi JAD">
+            <button type="button" class="jad-slide-tab is-active" id="tabSlidePie" data-slide-target="0" aria-selected="true">
+                <i class="bi bi-pie-chart-fill me-1"></i>1. Sebaran Jabatan
+            </button>
+            <button type="button" class="jad-slide-tab" id="tabSlideLine" data-slide-target="1" aria-selected="false">
+                <i class="bi bi-graph-up-arrow me-1"></i>2. Tren Kenaikan JAD / Tahun
+            </button>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="text-muted small fw-semibold" id="slideIndicator">Slide 1 / 2</span>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Navigasi Slide Grafik">
+                <button type="button" id="btnPrevSlide" class="btn btn-outline-secondary" title="Slide Sebelumnya">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <button type="button" id="btnNextSlide" class="btn btn-outline-primary" title="Slide Berikutnya">
+                    <span class="d-none d-sm-inline me-1">Next</span><i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SLIDE 1: Pie Chart Interaktif + Persentase -->
+    <div id="slidePie" class="jad-slide-pane is-active">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-5 text-center">
+                <div style="position: relative; max-width: 310px; margin: 0 auto;">
+                    <canvas id="jadPieChart"></canvas>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="section-label mb-0">Sebaran Jabatan Akademik</div>
+                    <button type="button" id="btnResetJabatan" class="btn btn-outline-secondary btn-sm">Semua</button>
+                </div>
+                <div class="d-flex flex-column gap-2" id="jabatanPills">
+                    {% for item in chart_data %}
+                        <button type="button" class="jad-slice-pill" data-jabatan="{{ item.label }}">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="jad-color-dot" style="background-color: {{ item.color }};"></span>
+                                    <span class="fw-semibold small">{{ item.label }}</span>
+                                </div>
+                                <div class="small">
+                                    <strong class="text-dark">{{ item.count }}</strong>
+                                    <span class="text-muted ms-1">({{ item.percent }}%)</span>
+                                </div>
+                            </div>
+                            <div class="progress mt-2" style="height: 5px;">
+                                <div class="progress-bar" role="progressbar" style="width: {{ item.percent }}%; background-color: {{ item.color }};"></div>
+                            </div>
+                        </button>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SLIDE 2: Grafik Line Perbandingan Persentase Kenaikan JAD dari Tahun ke Tahun -->
+    <div id="slideLine" class="jad-slide-pane">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+                <h2 class="h6 fw-bold mb-1">
+                    <i class="bi bi-graph-up-arrow text-primary me-1"></i>Perbandingan Persentase Kenaikan JAD Universitas Nusa Putra (Tahun ke Tahun)
+                </h2>
+                <div class="text-muted small">
+                    Terhubung otomatis ke data TMT Jabatan Fungsional dosen aktif di sistem. Klik titik tahun pada grafik untuk memfilter daftar dosen.
+                </div>
+            </div>
+            <button type="button" id="btnResetYear" class="btn btn-outline-secondary btn-sm d-none">
+                <i class="bi bi-x-circle me-1"></i>Reset Filter Tahun
+            </button>
+        </div>
+
+        <div class="row g-2 mb-3">
+            {% if latest_row %}
+                <div class="col-md-4">
+                    <div class="jad-trend-stat h-100">
+                        <div class="text-muted" style="font-size: 0.76rem;">Capaian Kumulatif Ber-JAD ({{ latest_row.year }})</div>
+                        <div class="fw-bold fs-5 text-primary">{{ latest_row.percent_kumulatif }}%</div>
+                        <div class="small text-muted">{{ latest_row.kumulatif }} dari {{ total_dosen }} dosen aktif</div>
+                    </div>
+                </div>
+            {% endif %}
+            {% if peak_year_row %}
+                <div class="col-md-4">
+                    <div class="jad-trend-stat h-100">
+                        <div class="text-muted" style="font-size: 0.76rem;">Puncak Kenaikan JAD Tahunan</div>
+                        <div class="fw-bold fs-5 text-success">Tahun {{ peak_year_row.year }} (+{{ peak_year_row.percent_kenaikan }}%)</div>
+                        <div class="small text-muted">+{{ peak_year_row.baru }} dosen naik/memperoleh JAD</div>
+                    </div>
+                </div>
+            {% endif %}
+            <div class="col-md-4">
+                <div class="jad-trend-stat h-100">
+                    <div class="text-muted" style="font-size: 0.76rem;">Status Kalkulasi Otomatis</div>
+                    <div class="fw-bold fs-6 text-dark mt-1"><i class="bi bi-check-circle-fill text-success me-1"></i>Tersinkron ke Database</div>
+                    <div class="small text-muted">
+                        {% if jafung_tanpa_tmt %}
+                            {{ jafung_tanpa_tmt }} dosen ber-JAD belum mengisi TMT
+                        {% else %}
+                            Seluruh dosen ber-JAD memiliki TMT tercatat
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div style="position: relative; height: 320px; width: 100%;">
+            <canvas id="jadTrendLineChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Tabel Daftar Dosen -->
+<div class="card card-skp p-4 bg-white">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <h2 class="h6 fw-bold mb-0">
+            <span id="activeFilterLabel" class="text-primary">Semua Jabatan</span>
+            <span class="text-muted fw-normal">(<span id="shownCount">{{ total_dosen }}</span>)</span>
+        </h2>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <select id="statusFilterSelect" class="form-select form-select-sm" style="width: 195px;">
+                <option value="">Semua Status</option>
+                <option value="MEMENUHI">Siap Naik (≥ 2 Thn)</option>
+                <option value="MENDEKATI">Mendekati 2 Tahun</option>
+                <option value="BELUM_WAKTUNYA">Menuju 2 Tahun</option>
+                <option value="BELUM_ADA_TMT">TMT Kosong</option>
+                <option value="TERTINGGI">Profesor/Guru Besar</option>
+            </select>
+            <input type="text" id="dosenSearchInput" class="form-control form-control-sm" placeholder="Cari nama / NIDN / prodi..." style="width: 220px;">
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th style="width: 48px;">No</th>
+                    <th>Nama Dosen</th>
+                    <th>NIDN / NUPTK</th>
+                    <th>Prodi</th>
+                    <th>Jabatan</th>
+                    <th>TMT JAD</th>
+                    <th>Target 2 Thn</th>
+                    <th>Status</th>
+                    {% if can_edit_admin %}<th style="width: 75px;">Aksi</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody id="dosenTableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    const chartData = {{ chart_data_json|safe }};
+    const trendData = {{ trend_data_json|safe }};
+    const dosenRows = {{ dosen_rows_json|safe }};
+    const canEditAdmin = {{ can_edit_admin|yesno:"true,false" }};
+
+    let activeJabatan = '';
+    let activeStatus = '';
+    let activeYear = null;
+    let searchKeyword = '';
+    let currentSlide = 0;
+    let lineChartInstance = null;
+
+    const tbody = document.getElementById('dosenTableBody');
+    const shownCountEl = document.getElementById('shownCount');
+    const activeLabelEl = document.getElementById('activeFilterLabel');
+    const statusSelect = document.getElementById('statusFilterSelect');
+    const searchInput = document.getElementById('dosenSearchInput');
+    const btnResetYear = document.getElementById('btnResetYear');
+    const pills = Array.from(document.querySelectorAll('.jad-slice-pill'));
+
+    function esc(str) {
+        return String(str || '').replace(/[&<>"']/g, function (c) {
+            return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+        });
+    }
+
+    function renderTable() {
+        const q = searchKeyword.trim().toLowerCase();
+        const filtered = dosenRows.filter(function (row) {
+            if (activeJabatan && row.jabatan !== activeJabatan) return false;
+            if (activeStatus && row.status_kode !== activeStatus) return false;
+            if (activeYear !== null && (row.tmt_year !== activeYear || row.jabatan === 'Tenaga Pengajar')) return false;
+            if (q) {
+                const hay = (row.nama + ' ' + row.identitas + ' ' + row.prodi + ' ' + row.jabatan).toLowerCase();
+                if (hay.indexOf(q) === -1) return false;
+            }
+            return true;
+        });
+
+        shownCountEl.textContent = String(filtered.length);
+        const labelParts = [];
+        labelParts.push(activeJabatan || 'Semua Jabatan');
+        if (activeYear !== null) {
+            labelParts.push('TMT JAD Tahun ' + activeYear);
+        }
+        activeLabelEl.textContent = labelParts.join(' · ');
+        if (btnResetYear) {
+            btnResetYear.classList.toggle('d-none', activeYear === null);
+        }
+        pills.forEach(function (p) { p.classList.toggle('is-active', p.dataset.jabatan === activeJabatan); });
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="' + (canEditAdmin ? 9 : 8) + '" class="text-center text-muted py-4">Data tidak ditemukan.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = filtered.map(function (r, idx) {
+            const actionTd = canEditAdmin ? '<td><a href="' + esc(r.edit_url) + '" class="btn btn-outline-primary btn-sm">Edit</a></td>' : '';
+            return '<tr>'
+                + '<td class="text-center">' + (idx + 1) + '</td>'
+                + '<td class="fw-semibold">' + esc(r.nama) + '</td>'
+                + '<td class="small">' + esc(r.identitas) + '</td>'
+                + '<td class="small">' + esc(r.prodi) + '</td>'
+                + '<td><span class="badge badge-tambahan">' + esc(r.jabatan) + '</span></td>'
+                + '<td class="small text-nowrap">' + esc(r.tmt_jad) + '</td>'
+                + '<td class="small text-nowrap">' + esc(r.target_2th) + '</td>'
+                + '<td><span class="badge ' + esc(r.badge_class) + '">' + esc(r.status_label) + '</span></td>'
+                + actionTd
+                + '</tr>';
+        }).join('');
+    }
+
+    function selectJabatan(jab) {
+        activeJabatan = (activeJabatan === jab) ? '' : jab;
+        renderTable();
+    }
+
+    function selectYear(yr) {
+        activeYear = (activeYear === yr) ? null : yr;
+        renderTable();
+    }
+
+    window.jadResetAll = function () {
+        activeJabatan = '';
+        activeStatus = '';
+        activeYear = null;
+        searchKeyword = '';
+        statusSelect.value = '';
+        searchInput.value = '';
+        renderTable();
+    };
+
+    window.jadSetStatusFilter = function (kode) {
+        activeStatus = kode || '';
+        statusSelect.value = activeStatus;
+        renderTable();
+        tbody.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    pills.forEach(function (pill) {
+        pill.addEventListener('click', function () { selectJabatan(pill.dataset.jabatan); });
+    });
+    document.getElementById('btnResetJabatan').addEventListener('click', window.jadResetAll);
+    if (btnResetYear) {
+        btnResetYear.addEventListener('click', function () {
+            activeYear = null;
+            renderTable();
+        });
+    }
+    statusSelect.addEventListener('change', function () { activeStatus = statusSelect.value; renderTable(); });
+    searchInput.addEventListener('input', function () { searchKeyword = searchInput.value; renderTable(); });
+
+    function initLineChart() {
+        const lineCanvas = document.getElementById('jadTrendLineChart');
+        if (!lineCanvas || typeof Chart === 'undefined') return;
+        if (lineChartInstance) {
+            lineChartInstance.resize();
+            return;
+        }
+        const ctx2d = lineCanvas.getContext('2d');
+        const gradient = ctx2d.createLinearGradient(0, 0, 0, 300);
+        gradient.addColorStop(0, 'rgba(126, 26, 76, 0.24)');
+        gradient.addColorStop(1, 'rgba(126, 26, 76, 0.02)');
+
+        lineChartInstance = new Chart(lineCanvas, {
+            type: 'line',
+            data: {
+                labels: trendData.map(function (d) { return String(d.year); }),
+                datasets: [
+                    {
+                        label: 'Kumulatif Dosen Ber-JAD (%)',
+                        data: trendData.map(function (d) { return d.percent_kumulatif; }),
+                        borderColor: '#7E1A4C',
+                        backgroundColor: gradient,
+                        fill: true,
+                        tension: 0.32,
+                        borderWidth: 3,
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
+                        pointBackgroundColor: '#7E1A4C',
+                        pointBorderColor: '#FFFFFF',
+                        pointBorderWidth: 2,
+                    },
+                    {
+                        label: 'Kenaikan Tahunan (% dari Total Dosen)',
+                        data: trendData.map(function (d) { return d.percent_kenaikan; }),
+                        borderColor: '#059669',
+                        backgroundColor: 'rgba(5, 150, 105, 0.12)',
+                        fill: false,
+                        tension: 0.32,
+                        borderWidth: 2.5,
+                        borderDash: [6, 4],
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: '#059669',
+                        pointBorderColor: '#FFFFFF',
+                        pointBorderWidth: 2,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        suggestedMax: 100,
+                        ticks: {
+                            callback: function (value) { return value + '%'; }
+                        },
+                        grid: { color: '#F1EBF0' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { usePointStyle: true, padding: 16 }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            title: function (items) {
+                                return 'Tahun ' + items[0].label;
+                            },
+                            label: function (ctx) {
+                                const row = trendData[ctx.dataIndex];
+                                if (!row) return '';
+                                if (ctx.datasetIndex === 0) {
+                                    return ' Kumulatif Ber-JAD: ' + row.percent_kumulatif + '% (' + row.kumulatif + ' dosen)';
+                                }
+                                return ' Kenaikan Tahun Ini: +' + row.percent_kenaikan + '% (+' + row.baru + ' dosen)';
+                            },
+                            afterBody: function (items) {
+                                const row = trendData[items[0].dataIndex];
+                                if (!row) return '';
+                                return 'Pertumbuhan YoY: +' + row.yoy_growth + '% (klik untuk filter tabel)';
+                            }
+                        }
+                    }
+                },
+                onClick: function (evt, elements) {
+                    if (elements.length > 0) {
+                        const row = trendData[elements[0].index];
+                        if (row) selectYear(row.year);
+                    }
+                }
+            }
+        });
+    }
+
+    const slidePanes = [document.getElementById('slidePie'), document.getElementById('slideLine')];
+    const slideTabs = [document.getElementById('tabSlidePie'), document.getElementById('tabSlideLine')];
+    const slideIndicator = document.getElementById('slideIndicator');
+    const btnPrevSlide = document.getElementById('btnPrevSlide');
+    const btnNextSlide = document.getElementById('btnNextSlide');
+
+    function setSlide(idx) {
+        currentSlide = (idx + slidePanes.length) % slidePanes.length;
+        slidePanes.forEach(function (pane, i) {
+            if (pane) pane.classList.toggle('is-active', i === currentSlide);
+        });
+        slideTabs.forEach(function (tab, i) {
+            if (!tab) return;
+            tab.classList.toggle('is-active', i === currentSlide);
+            tab.setAttribute('aria-selected', i === currentSlide ? 'true' : 'false');
+        });
+        if (slideIndicator) {
+            slideIndicator.textContent = 'Slide ' + (currentSlide + 1) + ' / ' + slidePanes.length;
+        }
+        if (currentSlide === 1) {
+            setTimeout(initLineChart, 30);
+        }
+    }
+
+    slideTabs.forEach(function (tab) {
+        if (!tab) return;
+        tab.addEventListener('click', function () {
+            setSlide(parseInt(tab.dataset.slideTarget || '0', 10));
+        });
+    });
+    if (btnPrevSlide) {
+        btnPrevSlide.addEventListener('click', function () { setSlide(currentSlide - 1); });
+    }
+    if (btnNextSlide) {
+        btnNextSlide.addEventListener('click', function () { setSlide(currentSlide + 1); });
+    }
+
+    const percentLabelPlugin = {
+        id: 'percentLabelPlugin',
+        afterDatasetsDraw(chart) {
+            const { ctx } = chart;
+            const meta = chart.getDatasetMeta(0);
+            ctx.save();
+            ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = '#FFFFFF';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            meta.data.forEach(function (arc, idx) {
+                const item = chartData[idx];
+                if (!item || item.percent < 4) return;
+                const pos = arc.tooltipPosition();
+                ctx.fillText(item.percent + '%', pos.x, pos.y);
+            });
+            ctx.restore();
+        }
+    };
+
+    const canvas = document.getElementById('jadPieChart');
+    if (canvas && typeof Chart !== 'undefined') {
+        new Chart(canvas, {
+            type: 'pie',
+            data: {
+                labels: chartData.map(function (d) { return d.label; }),
+                datasets: [{
+                    data: chartData.map(function (d) { return d.count; }),
+                    backgroundColor: chartData.map(function (d) { return d.color; }),
+                    borderColor: '#FFFFFF',
+                    borderWidth: 2,
+                    hoverOffset: 8,
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                const item = chartData[ctx.dataIndex];
+                                return ' ' + item.label + ': ' + item.count + ' (' + item.percent + '%)';
+                            }
+                        }
+                    }
+                },
+                onClick: function (evt, elements) {
+                    if (elements.length > 0) selectJabatan(chartData[elements[0].index].label);
+                }
+            },
+            plugins: [percentLabelPlugin]
+        });
+    }
+
+    renderTable();
+})();
+</script>
+{% endblock %}

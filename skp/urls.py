@@ -1,11 +1,14 @@
 from django.urls import path
-from . import views
+from . import jad_views, views
 
 urlpatterns = [
     path('', views.login_dosen, name='login'),
     path('ganti-password/', views.ganti_password, name='ganti_password'),
     path('dashboard/', views.dashboard, name='dashboard'),
     path('profil/', views.profil_dosen, name='profil_dosen'),
+    path('profil/foto/<int:dosen_id>/', views.foto_profil_dosen, name='foto_profil_dosen'),
+
+    # Modul SKP (tetap utuh & terpisah)
     path('periode/', views.periode_skp, name='periode_skp'),
     path(
         'periode/<int:periode_id>/kegiatan/<str:kategori>/',
@@ -26,6 +29,23 @@ urlpatterns = [
     path('periode/<int:periode_id>/generate/', views.generate_skp, name='generate_skp'),
     path('riwayat-dokumen/', views.riwayat_dokumen, name='riwayat_dokumen'),
     path('dokumen/<int:dokumen_id>/unduh/', views.unduh_dokumen, name='unduh_dokumen'),
+
+    # Modul Jabatan Akademik Dosen (JAD — Lektor ke Atas, Ekosistem Asisten Ahli, & Visualisasi)
+    path('jad/', jad_views.jad_list, name='jad_list'),
+    path('jad/buat/', jad_views.jad_create_or_edit, name='jad_create'),
+    path('jad/<int:pengajuan_id>/', jad_views.jad_detail, name='jad_detail'),
+    path('jad/<int:pengajuan_id>/edit/', jad_views.jad_create_or_edit, name='jad_edit'),
+    path('jad/<int:pengajuan_id>/ajukan-aa/', jad_views.jad_submit_aa, name='jad_submit_aa'),
+    path('jad/<int:pengajuan_id>/hapus/', jad_views.jad_delete, name='jad_delete'),
+    path('jad/<int:pengajuan_id>/generate/<str:jenis_dokumen>/', jad_views.jad_generate_doc, name='jad_generate_doc'),
+    path('jad/<int:pengajuan_id>/bundle/<str:paket>/', jad_views.jad_generate_bundle, name='jad_generate_bundle'),
+    path('jad/<int:pengajuan_id>/sk-aa-pdf/', jad_views.jad_unduh_sk_aa_pdf, name='jad_unduh_sk_aa_pdf'),
+    path('jad/arsip/<int:dokumen_id>/unduh/', jad_views.jad_unduh_arsip, name='jad_unduh_arsip'),
+    path('jad/panel-aa/', jad_views.jad_panel_aa, name='jad_panel_aa'),
+    path('jad/panel-aa/<int:pengajuan_id>/', jad_views.jad_nilai_aa, name='jad_nilai_aa'),
+    path('jad/visualisasi/', jad_views.jad_visualisasi, name='jad_visualisasi'),
+
+    # Aset statis & autentikasi
     path('aset/bg-kampus.jpg', views.bg_kampus_image, name='bg_kampus_image'),
     path('aset/logo-icon.png', views.logo_icon_png, name='logo_icon_png'),
     path('favicon.ico', views.favicon_ico, name='favicon_ico'),

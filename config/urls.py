@@ -3,7 +3,23 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from skp import jad_views
+
 urlpatterns = [
+    # Rute JAD khusus konteks Admin (menggunakan sesi cookie /admin yang terpisah)
+    path('admin/jad/visualisasi/', jad_views.jad_visualisasi, name='admin_jad_visualisasi'),
+    path('admin/jad/panel-aa/', jad_views.jad_panel_aa, name='admin_jad_panel_aa'),
+    path('admin/jad/buat/', jad_views.jad_create_or_edit, name='admin_jad_create'),
+    path('admin/jad/<int:pengajuan_id>/', jad_views.jad_detail, name='admin_jad_detail'),
+    path('admin/jad/<int:pengajuan_id>/edit/', jad_views.jad_create_or_edit, name='admin_jad_edit'),
+    path('admin/jad/<int:pengajuan_id>/ajukan-aa/', jad_views.jad_submit_aa, name='admin_jad_submit_aa'),
+    path('admin/jad/<int:pengajuan_id>/hapus/', jad_views.jad_delete, name='admin_jad_delete'),
+    path('admin/jad/<int:pengajuan_id>/nilai-aa/', jad_views.jad_nilai_aa, name='admin_jad_nilai_aa'),
+    path('admin/jad/<int:pengajuan_id>/generate/<str:jenis_dokumen>/', jad_views.jad_generate_doc, name='admin_jad_generate_doc'),
+    path('admin/jad/<int:pengajuan_id>/bundle/<str:paket>/', jad_views.jad_generate_bundle, name='admin_jad_generate_bundle'),
+    path('admin/jad/<int:pengajuan_id>/sk-aa-pdf/', jad_views.jad_unduh_sk_aa_pdf, name='admin_jad_unduh_sk_aa_pdf'),
+    path('admin/jad/arsip/<int:dokumen_id>/unduh/', jad_views.jad_unduh_arsip, name='admin_jad_unduh_arsip'),
+
     path('admin/', admin.site.urls),
     path('', include('skp.urls')),
 ]

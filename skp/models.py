@@ -1,9 +1,45 @@
 from datetime import date
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Q
+
+
+MAX_SK_AA_PDF_BYTES = 10 * 1024 * 1024  # 10 MB
+MAX_FOTO_PROFIL_BYTES = 3 * 1024 * 1024  # 3 MB
+ALLOWED_FOTO_PROFIL_EXTS = ('.jpg', '.jpeg', '.png', '.webp')
+
+
+def validate_sk_aa_pdf(file_obj):
+    if not file_obj:
+        return
+    name = (getattr(file_obj, 'name', '') or '').lower()
+    if not name.endswith('.pdf'):
+        raise ValidationError('File SK Asisten Ahli harus berformat PDF (.pdf).')
+    size = getattr(file_obj, 'size', None)
+    if size is not None and size > MAX_SK_AA_PDF_BYTES:
+        raise ValidationError('Ukuran file SK Asisten Ahli maksimal 10 MB.')
+
+
+def validate_foto_profil(file_obj):
+    if not file_obj:
+        return
+    name = (getattr(file_obj, 'name', '') or '').lower()
+    if not name.endswith(ALLOWED_FOTO_PROFIL_EXTS):
+        raise ValidationError('Foto profil harus berformat JPG, JPEG, PNG, atau WEBP.')
+    size = getattr(file_obj, 'size', None)
+    if size is not None and size > MAX_FOTO_PROFIL_BYTES:
+        raise ValidationError('Ukuran foto profil maksimal 3 MB.')
+
+
+def _tambah_tahun(tanggal_awal, jumlah_tahun):
+    """Menambahkan jumlah tahun ke suatu tanggal dengan penanganan aman untuk 29 Februari."""
+    try:
+        return tanggal_awal.replace(year=tanggal_awal.year + jumlah_tahun)
+    except ValueError:
+        return tanggal_awal.replace(month=2, day=28, year=tanggal_awal.year + jumlah_tahun)
 
 
 # ==========================================
@@ -14,6 +50,14 @@ class Dosen(models.Model):
     """Data profil dan kepegawaian dosen pemilik SKP."""
 
     nama_lengkap = models.CharField(max_length=255)
+
+    foto_profil = models.ImageField(
+        upload_to='foto_profil/',
+        blank=True,
+        null=True,
+        validators=[validate_foto_profil],
+        verbose_name='Foto Profil',
+    )
 
     nip = models.CharField(
         max_length=50,
@@ -69,10 +113,89 @@ class Dosen(models.Model):
     tmt = models.DateField(
         null=True,
         blank=True,
-        verbose_name="Tanggal Mulai Tugas (TMT)",
+        verbose_name="Tanggal Mulai Tugas (TMT SKP)",
     )
 
     tmt_terverifikasi = models.BooleanField(default=False)
+
+    # Field profil & kepegawaian khusus Jabatan Akademik Dosen (JAD)
+    tmt_jabatan_fungsional = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name="TMT Jabatan Fungsional (JAD)",
+    )
+
+    tmt_pangkat_golongan = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name="TMT Pangkat / Golongan",
+    )
+
+    status_dosen_tetap = models.CharField(
+        max_length=50,
+        blank=True,
+        default='Non PNS',
+        verbose_name="Status Dosen Tetap",
+    )
+
+    JENIS_KELAMIN_CHOICES = [
+        ('Laki-laki', 'Laki-laki'),
+        ('Perempuan', 'Perempuan'),
+    ]
+
+    jenis_kelamin = models.CharField(
+        max_length=20,
+        choices=JENIS_KELAMIN_CHOICES,
+        blank=True,
+        default='',
+        verbose_name="Jenis Kelamin",
+    )
+
+    tempat_lahir = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        verbose_name="Tempat Lahir",
+    )
+
+    tanggal_lahir = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name="Tanggal Lahir",
+    )
+
+    pendidikan_tertinggi = models.CharField(
+        max_length=150,
+        blank=True,
+        default='',
+        verbose_name="Pendidikan Tertinggi",
+    )
+
+    tahun_lulus_tertinggi = models.CharField(
+        max_length=10,
+        blank=True,
+        default='',
+        verbose_name="Tahun Lulus Pendidikan Tertinggi",
+    )
+
+    bidang_ilmu = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name="Bidang Ilmu / Kepakaran",
+    )
+
+    fakultas = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name="Fakultas",
+    )
+
+    is_tim_penilai_aa = models.BooleanField(
+        default=False,
+        verbose_name="Tim Validator & Asesor Asisten Ahli",
+    )
 
     aktif = models.BooleanField(default=True)
 
@@ -97,6 +220,154 @@ class Dosen(models.Model):
             models.Index(fields=['nama_lengkap'], name='idx_dosen_nama'),
             models.Index(fields=['aktif', 'nama_lengkap'], name='idx_dosen_aktif_nama'),
         ]
+
+    JABATAN_URUTAN = (
+        'Tenaga Pengajar',
+        'Asisten Ahli',
+        'Lektor',
+        'Lektor Kepala',
+        'Profesor/Guru Besar',
+    )
+
+    JABATAN_CHOICES = [(j, j) for j in JABATAN_URUTAN]
+
+    JABATAN_NEXT_MAP = {
+        'Tenaga Pengajar': 'Asisten Ahli',
+        'Asisten Ahli': 'Lektor',
+        'Lektor': 'Lektor Kepala',
+        'Lektor Kepala': 'Profesor/Guru Besar',
+        'Profesor/Guru Besar': None,
+    }
+
+    @classmethod
+    def normalisasi_jabatan(cls, raw_value):
+        """Menormalisasi teks jabatan fungsional ke jenjang baku (TP hingga Profesor/Guru Besar)."""
+        teks = (raw_value or '').strip().lower()
+        if not teks or teks in ('-', 'belum ada', 'tp', 'tenaga pengajar'):
+            return 'Tenaga Pengajar'
+        if 'profesor' in teks or 'guru besar' in teks:
+            return 'Profesor/Guru Besar'
+        if 'lektor kepala' in teks:
+            return 'Lektor Kepala'
+        if 'lektor' in teks:
+            return 'Lektor'
+        if 'asisten ahli' in teks or teks == 'aa':
+            return 'Asisten Ahli'
+        return 'Tenaga Pengajar'
+
+    @property
+    def jabatan_normalisasi(self):
+        return self.normalisasi_jabatan(self.jabatan_fungsional)
+
+    @property
+    def jenjang_tujuan_tersedia(self):
+        """Mengembalikan daftar jenjang JAD di atas jabatan akademik terakhir dosen (Opsi A)."""
+        jab = self.jabatan_normalisasi
+        try:
+            idx = self.JABATAN_URUTAN.index(jab)
+        except ValueError:
+            idx = 0
+        return list(self.JABATAN_URUTAN[idx + 1:])
+
+    @property
+    def info_kenaikan_jad(self):
+        """
+        Menghitung status pengingat kenaikan satu tingkat JAD berdasarkan
+        aturan 2 tahun dari TMT Jabatan Fungsional (terpisah dari TMT SKP).
+        """
+        jabatan = self.jabatan_normalisasi
+        berikutnya = self.JABATAN_NEXT_MAP.get(jabatan)
+        tmt_jad = self.tmt_jabatan_fungsional
+        hari_ini = date.today()
+
+        if berikutnya is None:
+            return {
+                'jabatan_saat_ini': jabatan,
+                'jabatan_berikutnya': None,
+                'tmt_jad': tmt_jad,
+                'target_tanggal': None,
+                'status_kode': 'TERTINGGI',
+                'status_label': 'Jenjang Tertinggi (Profesor/Guru Besar)',
+                'badge_class': 'bg-primary',
+                'hari_tersisa': None,
+                'siap_ajukan': False,
+                'pesan': 'Anda telah menduduki jenjang jabatan akademik tertinggi (Profesor/Guru Besar).',
+            }
+
+        if not tmt_jad:
+            return {
+                'jabatan_saat_ini': jabatan,
+                'jabatan_berikutnya': berikutnya,
+                'tmt_jad': None,
+                'target_tanggal': None,
+                'status_kode': 'BELUM_ADA_TMT',
+                'status_label': 'TMT JAD Belum Diisi',
+                'badge_class': 'bg-secondary',
+                'hari_tersisa': None,
+                'siap_ajukan': jabatan == 'Tenaga Pengajar',
+                'pesan': (
+                    f'TMT Jabatan Fungsional belum tercatat. '
+                    f'Lengkapi melalui Admin atau ajukan kenaikan ke {berikutnya} sesuai ketentuan.'
+                ),
+            }
+
+        target = _tambah_tahun(tmt_jad, 2)
+        selisih_hari = (target - hari_ini).days
+
+        if selisih_hari <= 0:
+            lewat_hari = abs(selisih_hari)
+            return {
+                'jabatan_saat_ini': jabatan,
+                'jabatan_berikutnya': berikutnya,
+                'tmt_jad': tmt_jad,
+                'target_tanggal': target,
+                'status_kode': 'MEMENUHI',
+                'status_label': f'Memenuhi 2 Tahun · Siap Naik ke {berikutnya}',
+                'badge_class': 'bg-success',
+                'hari_tersisa': 0,
+                'lewat_hari': lewat_hari,
+                'siap_ajukan': True,
+                'pesan': (
+                    f'Masa jabatan {jabatan} telah mencapai 2 tahun sejak '
+                    f'{tmt_jad.strftime("%d/%m/%Y")}. Anda sudah memenuhi syarat kurun waktu '
+                    f'untuk mengajukan kenaikan ke {berikutnya}.'
+                ),
+            }
+
+        if selisih_hari <= 180:
+            bulan_sisa = max(1, (selisih_hari + 15) // 30)
+            return {
+                'jabatan_saat_ini': jabatan,
+                'jabatan_berikutnya': berikutnya,
+                'tmt_jad': tmt_jad,
+                'target_tanggal': target,
+                'status_kode': 'MENDEKATI',
+                'status_label': f'Mendekati 2 Tahun (±{bulan_sisa} bln lagi)',
+                'badge_class': 'bg-warning text-dark',
+                'hari_tersisa': selisih_hari,
+                'siap_ajukan': False,
+                'pesan': (
+                    f'Target 2 tahun kenaikan ke {berikutnya} jatuh pada '
+                    f'{target.strftime("%d/%m/%Y")} ({selisih_hari} hari lagi). '
+                    f'Mulai persiapkan berkas pengajuan JAD Anda.'
+                ),
+            }
+
+        return {
+            'jabatan_saat_ini': jabatan,
+            'jabatan_berikutnya': berikutnya,
+            'tmt_jad': tmt_jad,
+            'target_tanggal': target,
+            'status_kode': 'BELUM_WAKTUNYA',
+            'status_label': f'Menuju 2 Tahun ({target.strftime("%d %b %Y")})',
+            'badge_class': 'bg-info text-dark',
+            'hari_tersisa': selisih_hari,
+            'siap_ajukan': False,
+            'pesan': (
+                f'Kurun waktu 2 tahun untuk kenaikan ke {berikutnya} terpenuhi pada '
+                f'{target.strftime("%d/%m/%Y")} ({selisih_hari} hari lagi).'
+            ),
+        }
 
     def __str__(self):
         return f"{self.nama_lengkap} ({self.nidn or self.nuptk or self.nip or '-'})"
@@ -222,6 +493,47 @@ class KegiatanDosen(models.Model):
         ('TAMBAHAN', 'Tambahan'),
     ]
 
+    KATEGORI_PENGABDIAN_TREE = {
+        'root': 'Pelaksanaan Pengabdian Kepada Masyarakat',
+        'groups': [
+            {
+                'label': 'Melaksanakan pengembangan hasil pendidikan dan penelitian',
+                'options': [
+                    'Dimanfaatkan oleh Masyarakat Internasional/Industri atau Perusahaan Multinasional',
+                    'Dimanfaatkan oleh Masyarakat Nasional/Industri atau Perusahaan Nasional/BUMN',
+                    'Dimanfaatkan oleh Masyarakat Provinsi/Industri atau Perusahaan Daerah/BUMD/UMKM',
+                    'Dimanfaatkan oleh Masyarakat Terbatas /Pada Industri atau Perusahaan tertentu',
+                ],
+            },
+            {
+                'label': 'Memberi pelayanan kepada masyarakat atau kegiatan lain yang menunjang pelaksanaan tugas umum pemerintah dan pembangunan',
+                'options': [
+                    'Berdasarkan bidang keahlian',
+                    'Berdasarkan penugasan lembaga perguruan tinggi',
+                    'Berdasarkan fungsi/jabatan',
+                    'Pengurus Organisasi Sosial Kemasyarakatan',
+                ],
+            },
+        ],
+    }
+
+    @classmethod
+    def get_kategori_pelaksanaan_tree(cls, kategori):
+        kat = (kategori or '').upper()
+        if kat == 'PENGABDIAN':
+            return cls.KATEGORI_PENGABDIAN_TREE
+        return None
+
+    @classmethod
+    def get_kategori_pelaksanaan_options(cls, kategori):
+        tree = cls.get_kategori_pelaksanaan_tree(kategori)
+        if not tree:
+            return []
+        opts = []
+        for grp in tree['groups']:
+            opts.extend(grp['options'])
+        return opts
+
     dosen = models.ForeignKey(
         Dosen,
         on_delete=models.PROTECT,
@@ -260,8 +572,14 @@ class KegiatanDosen(models.Model):
     tautan_bukti = models.CharField(max_length=500, blank=True, default='')
 
     # Field khusus kategori Pengabdian & Penunjang
+    kategori_pelaksanaan = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name='Kategori Kegiatan',
+    )
     tahun_kegiatan = models.CharField(max_length=20, blank=True, default='')
-    nomor_sk = models.CharField(max_length=150, blank=True, default='')
+    nomor_sk = models.CharField(max_length=500, blank=True, default='')
     profesi_peran = models.CharField(max_length=150, blank=True, default='')
 
     indikator_target = models.TextField(blank=True, null=True)
@@ -343,9 +661,18 @@ class KegiatanDosen(models.Model):
             if parts:
                 return ' · '.join(parts)
         elif self.kategori == 'PENGABDIAN':
+            parts = []
+            if self.kategori_pelaksanaan:
+                parts.append(f'Kategori: {self.kategori_pelaksanaan}')
             uraian = (self.uraian_kegiatan or '').strip()
-            if self.tahun_kegiatan:
-                return f'{uraian} (Tahun {self.tahun_kegiatan})'.strip() if uraian else f'Tahun {self.tahun_kegiatan}'
+            if uraian and self.tahun_kegiatan:
+                parts.append(f'{uraian} (Tahun {self.tahun_kegiatan})')
+            elif uraian:
+                parts.append(uraian)
+            elif self.tahun_kegiatan:
+                parts.append(f'Tahun {self.tahun_kegiatan}')
+            if parts:
+                return '\n'.join(parts)
         elif self.kategori == 'PENUNJANG':
             if self.profesi_peran:
                 return f'Profesi/Peran: {self.profesi_peran}'
@@ -449,3 +776,318 @@ class DokumenSKP(models.Model):
 
     def __str__(self):
         return f"{self.nama_file} - {self.dosen.nama_lengkap}"
+
+
+# ==========================================
+# MODEL JABATAN AKADEMIK DOSEN (JAD)
+# ==========================================
+
+class PengajuanJAD(models.Model):
+    """
+    Pengajuan Jabatan Akademik Dosen (JAD).
+    - Jalur LEKTOR_KE_ATAS: pembuatan & arsip 6 draft berkas Word untuk diajukan ke JAD PDDIKTI.
+    - Jalur ASISTEN_AHLI: ekosistem pengajuan internal PTS (validasi, penilaian PAK, hingga SK Rektor).
+    """
+
+    JALUR_CHOICES = [
+        ('ASISTEN_AHLI', 'Asisten Ahli (Internal PTS — SK Rektor)'),
+        ('LEKTOR_KE_ATAS', 'Lektor / Lektor Kepala / Profesor/Guru Besar (JAD PDDIKTI)'),
+    ]
+
+    JABATAN_TUJUAN_CHOICES = [
+        ('Asisten Ahli', 'Asisten Ahli'),
+        ('Lektor', 'Lektor'),
+        ('Lektor Kepala', 'Lektor Kepala'),
+        ('Profesor/Guru Besar', 'Profesor/Guru Besar'),
+    ]
+
+    STATUS_CHOICES = [
+        ('DRAFT', 'Draft'),
+        ('DIAJUKAN', 'Diajukan'),
+        ('REVISI', 'Revisi'),
+        ('DISETUJUI', 'Disetujui'),
+        ('SK_TERBIT', 'SK Terbit'),
+    ]
+
+    dosen = models.ForeignKey(
+        Dosen,
+        on_delete=models.CASCADE,
+        related_name='pengajuan_jad',
+    )
+
+    jalur = models.CharField(
+        max_length=20,
+        choices=JALUR_CHOICES,
+        default='LEKTOR_KE_ATAS',
+    )
+
+    jabatan_asal = models.CharField(max_length=100, blank=True, default='')
+    jabatan_tujuan = models.CharField(
+        max_length=50,
+        choices=JABATAN_TUJUAN_CHOICES,
+        default='Lektor',
+    )
+
+    bidang_ilmu = models.CharField(
+        max_length=255,
+        verbose_name='Bidang Ilmu / Kepakaran',
+    )
+    fakultas = models.CharField(max_length=255, blank=True, default='')
+    prodi = models.CharField(max_length=255, blank=True, default='')
+
+    # Tanggal per dokumen (6 berkas pengusulan)
+    tanggal_ba_komite = models.DateField(null=True, blank=True, verbose_name='Tanggal BA Komite')
+    tanggal_pakta_keabsahan = models.DateField(null=True, blank=True, verbose_name='Tanggal Pakta Keabsahan')
+    tanggal_pakta_validasi = models.DateField(null=True, blank=True, verbose_name='Tanggal Pakta Validasi')
+    tanggal_ba_senat = models.DateField(null=True, blank=True, verbose_name='Tanggal BA Senat')
+    tanggal_surat_pengantar = models.DateField(null=True, blank=True, verbose_name='Tanggal Surat Pengantar')
+    tanggal_pernyataan_pimpinan = models.DateField(null=True, blank=True, verbose_name='Tanggal Pernyataan Pimpinan')
+
+    # Nomor surat opsional (bila kosong otomatis tampil titik-titik ..../ sesuai template)
+    nomor_ba_senat_fakultas = models.CharField(max_length=120, blank=True, default='')
+    tanggal_ba_senat_fakultas = models.DateField(null=True, blank=True)
+    nomor_ba_komite = models.CharField(max_length=120, blank=True, default='')
+    nomor_ba_senat = models.CharField(max_length=120, blank=True, default='')
+    nomor_sper_validasi = models.CharField(max_length=120, blank=True, default='')
+    nomor_sper_pimpinan = models.CharField(max_length=120, blank=True, default='')
+    nomor_surat_pengantar = models.CharField(max_length=120, blank=True, default='')
+    proporsi_penelitian = models.CharField(max_length=30, blank=True, default='40%')
+
+    # Status & alur ekosistem Asisten Ahli
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='DRAFT',
+    )
+    catatan_penilai = models.TextField(blank=True, default='')
+    berkas_pendukung = models.FileField(
+        upload_to='jad_pendukung/%Y/',
+        blank=True,
+        null=True,
+        verbose_name='Berkas Pendukung (Opsional)',
+    )
+    diproses_oleh = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='pengajuan_jad_diproses',
+    )
+    diproses_pada = models.DateTimeField(null=True, blank=True)
+
+    # Data Penilaian & Penetapan SK khusus Asisten Ahli
+    masa_kerja_jabatan = models.CharField(max_length=100, blank=True, default='0 Bulan 0 Tahun')
+    periode_konversi = models.CharField(max_length=150, blank=True, default='')
+    masa_penilaian_ak = models.CharField(max_length=150, blank=True, default='')
+    proporsi_penelitian_aa = models.CharField(max_length=30, blank=True, default='20.83%')
+    kesimpulan_pak_prestasi = models.CharField(
+        max_length=255,
+        blank=True,
+        default='Memenuhi proporsi AK Penelitian',
+    )
+    ak_pendidikan_formal = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        default=Decimal('150.00'),
+    )
+    ak_minimal_jenjang = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        default=Decimal('150.00'),
+    )
+    nomor_konversi_ak = models.CharField(max_length=120, blank=True, default='')
+    nomor_pak_kumulatif = models.CharField(max_length=120, blank=True, default='')
+    nomor_sk_rektor = models.CharField(max_length=120, blank=True, default='')
+    tanggal_pak_prestasi = models.DateField(null=True, blank=True)
+    tanggal_konversi_ak = models.DateField(null=True, blank=True)
+    tanggal_akumulasi_ak = models.DateField(null=True, blank=True)
+    tanggal_sk_rektor = models.DateField(null=True, blank=True)
+    tmt_sk_aa = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name='TMT Pengangkatan Asisten Ahli',
+    )
+    file_sk_aa_pdf = models.FileField(
+        upload_to='jad_sk_aa/%Y/',
+        blank=True,
+        null=True,
+        validators=[validate_sk_aa_pdf],
+        verbose_name='File SK Asisten Ahli (PDF, Maks. 10 MB)',
+    )
+    riwayat_proses = models.JSONField(default=list, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at', '-id']
+        verbose_name = 'Pengajuan JAD'
+        verbose_name_plural = 'Pengajuan JAD'
+        indexes = [
+            models.Index(fields=['dosen', '-created_at'], name='idx_jad_dosen_created'),
+            models.Index(fields=['jalur', 'status'], name='idx_jad_jalur_status'),
+        ]
+
+    @property
+    def total_ak_prestasi(self):
+        return sum((item.ak_prestasi for item in self.item_pak_prestasi.all()), Decimal('0.00'))
+
+    @property
+    def total_ak_konversi(self):
+        return sum((item.angka_kredit for item in self.item_konversi_kinerja.all()), Decimal('0.00'))
+
+    @property
+    def total_ak_kumulatif(self):
+        return self.total_ak_konversi + self.total_ak_prestasi + (self.ak_pendidikan_formal or Decimal('0.00'))
+
+    @property
+    def kelebihan_ak(self):
+        selisih = self.total_ak_kumulatif - (self.ak_minimal_jenjang or Decimal('150.00'))
+        return selisih if selisih > 0 else Decimal('0.00')
+
+    @property
+    def kekurangan_ak(self):
+        selisih = (self.ak_minimal_jenjang or Decimal('150.00')) - self.total_ak_kumulatif
+        return selisih if selisih > 0 else Decimal('0.00')
+
+    def __str__(self):
+        return f"{self.dosen.nama_lengkap} -> {self.jabatan_tujuan} ({self.get_status_display()})"
+
+
+class KaryaIlmiahJAD(models.Model):
+    """Daftar jurnal / karya ilmiah pada pengajuan JAD."""
+
+    pengajuan = models.ForeignKey(
+        PengajuanJAD,
+        on_delete=models.CASCADE,
+        related_name='karya_ilmiah',
+    )
+    urutan = models.PositiveIntegerField(default=1)
+    jenis_karya = models.CharField(
+        max_length=150,
+        verbose_name='Karya Ilmiah',
+        help_text='Contoh: Jurnal Nasional Sinta 4 / Jurnal Internasional Scopus',
+    )
+    judul = models.TextField(verbose_name='Judul Karya Ilmiah')
+    identitas_karya = models.TextField(
+        blank=True,
+        default='',
+        verbose_name='Identitas Karya Ilmiah',
+        help_text='Nama jurnal, volume, nomor, dan tanggal terbit (untuk Pakta Validasi)',
+    )
+    tautan = models.CharField(
+        max_length=500,
+        blank=True,
+        default='',
+        verbose_name='Tautan Karya Ilmiah (URL)',
+    )
+
+    class Meta:
+        ordering = ['urutan', 'id']
+        verbose_name = 'Karya Ilmiah JAD'
+        verbose_name_plural = 'Karya Ilmiah JAD'
+
+    def __str__(self):
+        return f"{self.jenis_karya}: {self.judul[:60]}"
+
+
+class ItemPAKPrestasiAA(models.Model):
+    """Baris rincian PAK Prestasi per tahun pada penilaian Asisten Ahli."""
+
+    pengajuan = models.ForeignKey(
+        PengajuanJAD,
+        on_delete=models.CASCADE,
+        related_name='item_pak_prestasi',
+    )
+    tahun = models.CharField(max_length=20)
+    batasan_ak = models.DecimalField(max_digits=7, decimal_places=2, default=Decimal('0.00'))
+    ak_prestasi = models.DecimalField(max_digits=7, decimal_places=2, default=Decimal('0.00'))
+    keterangan = models.CharField(max_length=255, default='Sesuai dalam Batasan AK')
+
+    class Meta:
+        ordering = ['tahun', 'id']
+        verbose_name = 'Item PAK Prestasi AA'
+        verbose_name_plural = 'Item PAK Prestasi AA'
+
+    def __str__(self):
+        return f"{self.tahun}: {self.ak_prestasi}"
+
+
+class ItemKonversiKinerjaAA(models.Model):
+    """Baris rincian Konversi Predikat Kinerja ke Angka Kredit pada penilaian Asisten Ahli."""
+
+    PREDIKAT_CHOICES = [
+        ('Baik Sekali', 'Baik Sekali (150%)'),
+        ('Baik', 'Baik (100%)'),
+        ('Cukup', 'Cukup (75%)'),
+        ('Kurang', 'Kurang (50%)'),
+    ]
+
+    pengajuan = models.ForeignKey(
+        PengajuanJAD,
+        on_delete=models.CASCADE,
+        related_name='item_konversi_kinerja',
+    )
+    predikat = models.CharField(max_length=50, choices=PREDIKAT_CHOICES, default='Baik')
+    prosentase = models.CharField(max_length=20, default='100%')
+    koefisien = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal('12.50'))
+    angka_kredit = models.DecimalField(max_digits=7, decimal_places=2, default=Decimal('0.00'))
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = 'Item Konversi Kinerja AA'
+        verbose_name_plural = 'Item Konversi Kinerja AA'
+
+    def __str__(self):
+        return f"{self.predikat} ({self.prosentase}) = {self.angka_kredit}"
+
+
+class DokumenJAD(models.Model):
+    """Arsip dokumen Word (.docx) hasil generate dari pengajuan JAD (Lektor+ maupun Asisten Ahli)."""
+
+    JENIS_CHOICES = [
+        ('BA_KOMITE', 'BA Persetujuan Tim Komite Integritas Akademik'),
+        ('PAKTA_KEABSAHAN', 'Pakta Integritas Keabsahan Karya Ilmiah'),
+        ('PAKTA_VALIDASI', 'Pakta Integritas Pengesahan Validasi Karya Ilmiah'),
+        ('BA_SENAT', 'BA Persetujuan Senat Universitas'),
+        ('SURAT_PENGANTAR', 'Surat Pengantar Pengusulan Jafung ke LLDIKTI IV'),
+        ('PERNYATAAN_PIMPINAN', 'Surat Pernyataan Pimpinan Perguruan Tinggi'),
+        ('AA_PAK_PRESTASI', 'Format PAK Prestasi (Asisten Ahli)'),
+        ('AA_KONVERSI_AK', 'Konversi Predikat Kinerja ke Angka Kredit (AA)'),
+        ('AA_AKUMULASI_AK', 'Akumulasi Angka Kredit / PAK Kumulatif (AA)'),
+        ('AA_SK_REKTOR', 'SK Rektor Pengangkatan Pertama Asisten Ahli'),
+    ]
+
+    pengajuan = models.ForeignKey(
+        PengajuanJAD,
+        on_delete=models.CASCADE,
+        related_name='dokumen_jad',
+    )
+    dosen = models.ForeignKey(
+        Dosen,
+        on_delete=models.CASCADE,
+        related_name='dokumen_jad',
+    )
+    jenis_dokumen = models.CharField(max_length=40, choices=JENIS_CHOICES)
+    nama_file = models.CharField(max_length=255)
+    file_dokumen = models.FileField(upload_to='dokumen_jad/%Y/')
+    dibuat_oleh = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='dokumen_jad_dibuat',
+    )
+    dibuat_pada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-dibuat_pada']
+        verbose_name = 'Arsip Dokumen JAD'
+        verbose_name_plural = 'Arsip Dokumen JAD'
+        indexes = [
+            models.Index(fields=['dosen', '-dibuat_pada'], name='idx_dokjad_dosen_dibuat'),
+            models.Index(fields=['pengajuan', 'jenis_dokumen'], name='idx_dokjad_pengajuan_jenis'),
+        ]
+
+    def __str__(self):
+        return f"{self.get_jenis_dokumen_display()} - {self.dosen.nama_lengkap}"

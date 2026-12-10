@@ -11,13 +11,15 @@ from .models import (
     KegiatanDosen,
     PejabatPenilaiSKP,
     DokumenSKP,
+    PengajuanJAD,
+    DokumenJAD,
 )
 
 User = get_user_model()
 
-admin.site.site_header = 'SKP Dosen Universitas Nusa Putra (Admin)'
-admin.site.site_title = 'SKP Dosen Universitas Nusa Putra (Admin)'
-admin.site.index_title = 'SKP Dosen Universitas Nusa Putra (Admin)'
+admin.site.site_header = 'Jabatan Akademik Dosen Universitas Nusa Putra (Admin)'
+admin.site.site_title = 'Jabatan Akademik Dosen Universitas Nusa Putra (Admin)'
+admin.site.index_title = 'Jabatan Akademik Dosen Universitas Nusa Putra (Admin)'
 
 DATE_INPUT_OVERRIDES = {
     models.DateField: {
@@ -32,15 +34,39 @@ def _render_status_badge(is_active, label_true='Aktif', label_false='Nonaktif'):
     return format_html('<span class="skp-badge skp-badge-muted">{}</span>', label_false)
 
 
+class DosenAdminForm(forms.ModelForm):
+    jabatan_fungsional = forms.ChoiceField(
+        label='Jabatan Akademik / Fungsional',
+        choices=Dosen.JABATAN_CHOICES,
+        required=False,
+    )
+
+    class Meta:
+        model = Dosen
+        fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk:
+            self.initial['jabatan_fungsional'] = self.instance.jabatan_normalisasi
+        else:
+            self.initial['jabatan_fungsional'] = 'Tenaga Pengajar'
+
+    def clean_jabatan_fungsional(self):
+        return Dosen.normalisasi_jabatan(self.cleaned_data.get('jabatan_fungsional'))
+
+
 @admin.register(Dosen)
 class DosenAdmin(admin.ModelAdmin):
+    form = DosenAdminForm
     formfield_overrides = DATE_INPUT_OVERRIDES
     list_display = (
         'nama_lengkap',
         'identitas_ringkas',
         'homebase_prodi',
         'jabatan_fungsional',
-        'tmt',
+        'tmt_jabatan_fungsional',
+        'pengingat_jad_badge',
         'status_aktif_badge',
     )
     search_fields = (
@@ -49,24 +75,47 @@ class DosenAdmin(admin.ModelAdmin):
         'nidn',
         'nuptk',
         'email',
+        'homebase_prodi',
+        'jabatan_fungsional',
     )
     list_filter = ()
     fieldsets = (
         ('Identitas Dosen', {
-            'fields': ('nama_lengkap', 'nip', 'nidn', 'nuptk', 'email'),
+            'fields': (
+                'foto_profil',
+                'nama_lengkap',
+                'nip',
+                'nidn',
+                'nuptk',
+                'email',
+                'jenis_kelamin',
+                'tempat_lahir',
+                'tanggal_lahir',
+                'status_dosen_tetap',
+            ),
         }),
-        ('Kepegawaian & Program Studi', {
+        ('Jabatan Akademik & TMT JAD (Terpisah dari TMT SKP)', {
+            'fields': (
+                'jabatan_fungsional',
+                'tmt_jabatan_fungsional',
+                'pangkat_golongan',
+                'tmt_pangkat_golongan',
+                'pendidikan_tertinggi',
+                'tahun_lulus_tertinggi',
+                'bidang_ilmu',
+                'fakultas',
+                'homebase_prodi',
+            ),
+        }),
+        ('Data SKP (Modul SKP)', {
             'fields': (
                 'kode_prodi',
-                'homebase_prodi',
-                'pangkat_golongan',
-                'jabatan_fungsional',
                 'tmt',
                 'tmt_terverifikasi',
             ),
         }),
-        ('Pengaturan Akun', {
-            'fields': ('user', 'aktif', 'wajib_ganti_password'),
+        ('Pengaturan Akun & Akses Tim Penilai AA', {
+            'fields': ('user', 'is_tim_penilai_aa', 'aktif', 'wajib_ganti_password'),
         }),
     )
     ordering = ('nama_lengkap',)
@@ -76,6 +125,20 @@ class DosenAdmin(admin.ModelAdmin):
     @admin.display(description='NIP / NIDN / NUPTK')
     def identitas_ringkas(self, obj):
         return obj.nidn or obj.nuptk or obj.nip or '-'
+
+    @admin.display(description='Pengingat 2 Thn JAD')
+    def pengingat_jad_badge(self, obj):
+        info = obj.info_kenaikan_jad
+        kode = info['status_kode']
+        if kode == 'MEMENUHI':
+            return format_html('<span class="skp-badge skp-badge-success">{}</span>', 'Siap Naik (≥2 Thn)')
+        if kode == 'MENDEKATI':
+            return format_html('<span class="skp-badge skp-badge-maroon">{}</span>', 'Mendekati 2 Thn')
+        if kode == 'TERTINGGI':
+            return format_html('<span class="skp-badge skp-badge-maroon">{}</span>', 'Profesor/Guru Besar')
+        if kode == 'BELUM_ADA_TMT':
+            return format_html('<span class="skp-badge skp-badge-muted">{}</span>', 'TMT Kosong')
+        return format_html('<span class="skp-badge skp-badge-muted">{}</span>', info['target_tanggal'].strftime('%d %b %Y'))
 
     @admin.display(description='Status', ordering='aktif')
     def status_aktif_badge(self, obj):
@@ -288,6 +351,54 @@ class DokumenSKPAdmin(admin.ModelAdmin):
                 'id', 'nama_periode', 'tahun', 'dosen_id'
             ).order_by('-tahun', 'nama_periode')
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+@admin.register(PengajuanJAD)
+class PengajuanJADAdmin(admin.ModelAdmin):
+    formfield_overrides = DATE_INPUT_OVERRIDES
+    list_display = (
+        'dosen',
+        'jalur',
+        'jabatan_asal',
+        'jabatan_tujuan',
+        'bidang_ilmu',
+        'status',
+        'updated_at',
+    )
+    list_select_related = ('dosen',)
+    search_fields = (
+        'dosen__nama_lengkap',
+        'dosen__nidn',
+        'dosen__nuptk',
+        'bidang_ilmu',
+        'jabatan_tujuan',
+    )
+    list_filter = ()
+    ordering = ('-updated_at',)
+    list_per_page = 25
+    show_full_result_count = False
+
+
+@admin.register(DokumenJAD)
+class DokumenJADAdmin(admin.ModelAdmin):
+    list_display = (
+        'nama_file',
+        'dosen',
+        'jenis_dokumen',
+        'dibuat_pada',
+    )
+    list_select_related = ('dosen', 'pengajuan')
+    search_fields = (
+        'nama_file',
+        'dosen__nama_lengkap',
+        'dosen__nidn',
+        'dosen__nuptk',
+    )
+    list_filter = ()
+    readonly_fields = ('dibuat_pada',)
+    ordering = ('-dibuat_pada',)
+    list_per_page = 25
+    show_full_result_count = False
 
 
 # Ganti UserAdmin bawaan agar kolom boolean tidak menampilkan ikon <img> yang pecah di Vercel

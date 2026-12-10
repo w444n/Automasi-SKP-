@@ -1,8 +1,11 @@
 {% extends "admin/base.html" %}
 
-{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:'SKP Dosen Universitas Nusa Putra (Admin)' }}{% endblock %}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:'Jabatan Akademik Dosen Universitas Nusa Putra (Admin)' }}{% endblock %}
 
-{% block admin_head %}{% endblock %}
+{% block admin_head %}
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+{% endblock %}
 
 {% block admin_style %}
 <style>
@@ -128,6 +131,9 @@
         background-color: #7E1A4C;
         color: #FFFFFF;
         font-weight: 600;
+    }
+    .skp-admin-quicknav a.is-active i {
+        color: #FFFFFF !important;
     }
 
     ol.breadcrumbs {
@@ -856,20 +862,20 @@
 {% endblock %}
 
 {% block branding %}
-<div id="site-name"><a href="{% url 'admin:index' %}">{{ site_header|default:'SKP Dosen Universitas Nusa Putra (Admin)' }}</a></div>
+<div id="site-name"><a href="{% url 'admin:index' %}"><i class="bi bi-mortarboard-fill" style="margin-right:6px;color:#FCD34D;"></i>{{ site_header|default:'Jabatan Akademik Dosen Universitas Nusa Putra (Admin)' }}</a></div>
 {% endblock %}
 
 {% block usertools %}
 {% if has_permission %}
 <div id="user-tools">
-    Halo, <strong>{% firstof user.get_short_name user.get_username %}</strong> ·
+    <i class="bi bi-person-circle" style="color:#5EEAD4;"></i> Halo, <strong>{% firstof user.get_short_name user.get_username %}</strong> ·
     {% if user.has_usable_password %}
-        <a href="{% url 'admin:password_change' %}">Ganti Password</a> ·
+        <a href="{% url 'admin:password_change' %}"><i class="bi bi-key-fill" style="margin-right:3px;color:#FDE68A;"></i>Ganti Password</a> ·
     {% endif %}
     <form id="logout-form" method="post" action="{% url 'admin:logout' %}" data-loader-type="auth" style="display:inline;">
         {% csrf_token %}
-        <input type="hidden" name="next" value="{% url 'login' %}">
-        <button type="submit">Keluar</button>
+        <input type="hidden" name="next" value="{% url 'login' %}?logged_out=1">
+        <button type="submit"><i class="bi bi-box-arrow-right" style="margin-right:4px;"></i>Keluar</button>
     </form>
 </div>
 {% endif %}
@@ -878,13 +884,16 @@
 {% block nav-breadcrumbs %}
 {% if has_permission and not is_popup %}
 <nav class="skp-admin-quicknav" aria-label="Menu Cepat Admin">
-    <a href="{% url 'admin:index' %}">← Dashboard</a>
-    <a href="{% url 'admin:skp_dosen_changelist' %}" class="{% if '/admin/skp/dosen/' in request.path %}is-active{% endif %}">Data Dosen</a>
-    <a href="{% url 'admin:skp_periodeskp_changelist' %}" class="{% if '/admin/skp/periodeskp/' in request.path %}is-active{% endif %}">Periode SKP</a>
-    <a href="{% url 'admin:skp_kegiatandosen_changelist' %}" class="{% if '/admin/skp/kegiatandosen/' in request.path %}is-active{% endif %}">Kegiatan Dosen</a>
-    <a href="{% url 'admin:skp_pejabatpenilaiskp_changelist' %}" class="{% if '/admin/skp/pejabatpenilaiskp/' in request.path %}is-active{% endif %}">Pejabat Penilai</a>
-    <a href="{% url 'admin:skp_dokumenskp_changelist' %}" class="{% if '/admin/skp/dokumenskp/' in request.path %}is-active{% endif %}">Dokumen SKP</a>
-    <a href="{% url 'admin:auth_user_changelist' %}" class="{% if '/admin/auth/user/' in request.path %}is-active{% endif %}">Akun Pengguna</a>
+    <a href="{% url 'admin:index' %}"><i class="bi bi-speedometer2" style="margin-right:5px;color:#7E1A4C;"></i>Dashboard</a>
+    <a href="{% url 'admin_jad_visualisasi' %}"><i class="bi bi-pie-chart-fill" style="margin-right:5px;color:#2563EB;"></i>Visualisasi JAD</a>
+    <a href="{% url 'admin_jad_panel_aa' %}"><i class="bi bi-clipboard2-check-fill" style="margin-right:5px;color:#059669;"></i>Panel JAD &amp; AA</a>
+    <a href="{% url 'admin:skp_dosen_changelist' %}" class="{% if '/admin/skp/dosen/' in request.path %}is-active{% endif %}"><i class="bi bi-person-vcard-fill" style="margin-right:5px;color:#0D9488;"></i>Data Dosen</a>
+    <a href="{% url 'admin:skp_dokumenjad_changelist' %}" class="{% if '/admin/skp/dokumenjad/' in request.path %}is-active{% endif %}"><i class="bi bi-folder2-open" style="margin-right:5px;color:#EA580C;"></i>Arsip JAD</a>
+    <a href="{% url 'admin:skp_periodeskp_changelist' %}" class="{% if '/admin/skp/periodeskp/' in request.path %}is-active{% endif %}"><i class="bi bi-calendar-check-fill" style="margin-right:5px;color:#7C3AED;"></i>Periode SKP</a>
+    <a href="{% url 'admin:skp_kegiatandosen_changelist' %}" class="{% if '/admin/skp/kegiatandosen/' in request.path %}is-active{% endif %}"><i class="bi bi-list-task" style="margin-right:5px;color:#0284C7;"></i>Kegiatan SKP</a>
+    <a href="{% url 'admin:skp_pejabatpenilaiskp_changelist' %}" class="{% if '/admin/skp/pejabatpenilaiskp/' in request.path %}is-active{% endif %}"><i class="bi bi-person-badge-fill" style="margin-right:5px;color:#4F46E5;"></i>Pejabat Penilai</a>
+    <a href="{% url 'admin:skp_dokumenskp_changelist' %}" class="{% if '/admin/skp/dokumenskp/' in request.path %}is-active{% endif %}"><i class="bi bi-file-earmark-word-fill" style="margin-right:5px;color:#2B579A;"></i>Dokumen SKP</a>
+    <a href="{% url 'admin:auth_user_changelist' %}" class="{% if '/admin/auth/user/' in request.path %}is-active{% endif %}"><i class="bi bi-shield-lock-fill" style="margin-right:5px;color:#DC2626;"></i>Akun Pengguna</a>
 </nav>
 {% endif %}
 {{ block.super }}
@@ -908,7 +917,15 @@
         }
     }
 
-    window.addEventListener('pageshow', function () {
+    window.addEventListener('pageshow', function (event) {
+        {% if has_permission %}
+        var navEntries = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation') : [];
+        var isBackForward = navEntries.length > 0 && navEntries[0].type === 'back_forward';
+        if (event.persisted || isBackForward) {
+            window.location.reload();
+            return;
+        }
+        {% endif %}
         hideLoader();
         document.querySelectorAll('form[data-skp-submitting]').forEach(function (f) {
             delete f.dataset.skpSubmitting;

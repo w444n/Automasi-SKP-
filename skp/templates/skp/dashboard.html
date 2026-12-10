@@ -1,97 +1,201 @@
 {% extends 'skp/base.html' %}
 
-{% block title %}Dashboard Dosen · Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra{% endblock %}
+{% block title %}Dashboard Dosen · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
 
 {% block content %}
+<!-- Kartu Identitas Dosen & Status JAD Terpadu (Hemat Ruang & Rapi) -->
 <div class="card card-skp p-4 bg-white mb-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div>
-            <h1 class="h3 fw-bold mb-1">Selamat Datang</h1>
-            <p class="text-muted mb-0">
-                <strong>{{ dosen.nama_lengkap }}</strong>{% if dosen.homebase_prodi %} · {{ dosen.homebase_prodi }}{% endif %}
-            </p>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            {% if dosen.foto_profil %}
+            <a href="{% url 'profil_dosen' %}" title="Edit Foto Profil" class="flex-shrink-0">
+                <img src="{% url 'foto_profil_dosen' dosen.id %}?v={{ dosen.foto_profil.name|urlencode }}"
+                    alt="Foto {{ dosen.nama_lengkap }}"
+                    style="width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 2px solid #F0C6DC;">
+            </a>
+            {% endif %}
+            <div>
+                <h1 class="h4 fw-bold mb-1">Selamat Datang</h1>
+                <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
+                    <strong class="text-dark">{{ dosen.nama_lengkap }}</strong>
+                    {% if dosen.homebase_prodi %}<span>· {{ dosen.homebase_prodi }}</span>{% endif %}
+                </div>
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <a class="btn btn-outline-primary btn-sm" href="{% url 'profil_dosen' %}">Lengkapi Profil & TMT</a>
-            <a class="btn btn-primary btn-sm" href="{% url 'riwayat_dokumen' %}">Riwayat Dokumen</a>
+        {% if is_penilai_aa %}
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a class="btn btn-primary btn-sm" href="{% url 'jad_panel_aa' %}"><i
+                    class="bi bi-clipboard2-check-fill me-1"></i>Panel Penilai AA</a>
+            <a class="btn btn-outline-primary btn-sm" href="{% url 'jad_visualisasi' %}"><i
+                    class="bi bi-pie-chart-fill ic-chart me-1"></i>Visualisasi</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-3">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <i class="bi bi-award-fill ic-award"></i>
+                <span class="fw-bold text-dark">{{ info_jad.jabatan_saat_ini }}</span>
+                {% if info_jad.jabatan_berikutnya %}
+                <span class="text-muted">→</span>
+                <span class="fw-semibold text-primary">{{ info_jad.jabatan_berikutnya }}</span>
+                {% endif %}
+                <span class="badge {{ info_jad.badge_class }}">{{ info_jad.status_label }}</span>
+            </div>
+            <div class="small text-muted">
+                <i class="bi bi-calendar-event ic-calendar me-1"></i>TMT JAD: <strong>{% if info_jad.tmt_jad %}{{ info_jad.tmt_jad|date:'d M Y' }}{% else %}Belum diisi{% endif %}</strong>
+                {% if info_jad.target_tanggal %} · Target 2 Tahun: <strong>{{ info_jad.target_tanggal|date:'d M Y' }}</strong>{% endif %}
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal"
+                data-bs-target="#modalInfoJAD">
+                <i class="bi bi-info-circle-fill ic-info me-1"></i>Informasi
+            </button>
+            <a href="{% url 'jad_list' %}" class="btn btn-primary btn-sm"><i class="bi bi-award-fill me-1"></i>Pengajuan
+                JAD{% if jumlah_pengajuan_jad %} ({{ jumlah_pengajuan_jad }}){% endif %}</a>
+            {% if allowed_jad_ranks %}
+            <div class="dropdown">
+                <button class="btn btn-outline-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                    aria-expanded="false">
+                    <i class="bi bi-plus-lg me-1"></i>Buat Pengajuan
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    {% if 'Asisten Ahli' in allowed_jad_ranks %}
+                    <li><a class="dropdown-item small"
+                            href="{% url 'jad_create' %}?jalur=ASISTEN_AHLI&tujuan=Asisten+Ahli">Asisten Ahli</a></li>
+                    {% else %}
+                    <li><span class="dropdown-item small disabled text-muted">Asisten Ahli (Terkunci)</span></li>
+                    {% endif %}
+                    <li>
+                        <hr class="dropdown-divider">
+                    </li>
+                    {% if 'Lektor' in allowed_jad_ranks %}
+                    <li><a class="dropdown-item small"
+                            href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Lektor">Lektor</a></li>
+                    {% else %}
+                    <li><span class="dropdown-item small disabled text-muted">Lektor (Terkunci)</span></li>
+                    {% endif %}
+                    {% if 'Lektor Kepala' in allowed_jad_ranks %}
+                    <li><a class="dropdown-item small"
+                            href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Lektor+Kepala">Lektor Kepala</a>
+                    </li>
+                    {% else %}
+                    <li><span class="dropdown-item small disabled text-muted">Lektor Kepala (Terkunci)</span></li>
+                    {% endif %}
+                    {% if 'Profesor/Guru Besar' in allowed_jad_ranks %}
+                    <li><a class="dropdown-item small"
+                            href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Profesor%2FGuru+Besar">Profesor/Guru
+                            Besar</a></li>
+                    {% else %}
+                    <li><span class="dropdown-item small disabled text-muted">Profesor/Guru Besar (Terkunci)</span></li>
+                    {% endif %}
+                </ul>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>
 
+<!-- Ringkasan Angka (Bersih & Sejajar) -->
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-lg-2">
+    <div class="col-6 col-lg-2">
         <div class="card card-skp p-3 bg-white h-100">
-            <div class="text-muted small">Total Kegiatan</div>
+            <div class="d-flex align-items-center justify-content-between mb-1">
+                <span class="text-muted small">Kegiatan SKP</span>
+                <i class="bi bi-list-check ic-rekap fs-5"></i>
+            </div>
             <div class="stat-value">{{ jumlah_kegiatan }}</div>
         </div>
     </div>
-    <div class="col-sm-6 col-lg-2">
+    <div class="col-6 col-lg-2">
         <div class="card card-skp p-3 bg-white h-100">
-            <div class="text-muted small">Dokumen SKP</div>
-            <div class="stat-value">{{ jumlah_dokumen }}</div>
+            <div class="d-flex align-items-center justify-content-between mb-1">
+                <span class="text-muted small">Arsip Dokumen</span>
+                <i class="bi bi-folder2-open ic-folder fs-5"></i>
+            </div>
+            <div class="stat-value">{{ jumlah_dokumen|add:jumlah_dokumen_jad }}</div>
         </div>
     </div>
     {% for x in ringkasan %}
-        <div class="col-sm-6 col-lg-2">
-            <div class="card card-skp p-3 bg-white h-100">
-                <div class="text-muted small">{{ x.nama }}</div>
-                <div class="stat-value">{{ x.jumlah }}</div>
-                {% if periode_utama %}
-                    <a href="{% url 'daftar_kegiatan' periode_utama.id x.kode|lower %}" class="small text-decoration-none mt-1 d-inline-block">
-                        Kelola →
-                    </a>
+    <div class="col-6 col-lg-2">
+        <div class="card card-skp p-3 bg-white h-100">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+                <span class="text-muted small">{{ x.nama }}</span>
+                {% if x.kode == 'PENGAJARAN' %}
+                <i class="bi bi-easel2-fill ic-ajar fs-5"></i>
+                {% elif x.kode == 'PENELITIAN' %}
+                <i class="bi bi-journal-richtext ic-teliti fs-5"></i>
+                {% elif x.kode == 'PENGABDIAN' %}
+                <i class="bi bi-people-fill ic-abdi fs-5"></i>
+                {% else %}
+                <i class="bi bi-stars ic-tunjang fs-5"></i>
                 {% endif %}
             </div>
+            <div class="stat-value">{{ x.jumlah }}</div>
+            {% if periode_utama %}
+            <a href="{% url 'daftar_kegiatan' periode_utama.id x.kode|lower %}"
+                class="small text-decoration-none mt-1 d-inline-block">Kelola →</a>
+            {% endif %}
         </div>
+    </div>
     {% endfor %}
 </div>
 
+<!-- Daftar Periode SKP -->
 <div class="card card-skp p-4 bg-white">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <h2 class="h5 fw-bold mb-1">Daftar Periode SKP</h2>
-            <p class="text-muted small mb-0">Periode SKP dibuat otomatis berdasarkan TMT dosen hingga tahun berjalan.</p>
-        </div>
-        <a href="{% url 'periode_skp' %}" class="btn btn-outline-secondary btn-sm">Lihat Semua</a>
+        <h2 class="h5 fw-bold mb-0"><i class="bi bi-calendar-check-fill ic-calendar me-2"></i>Periode SKP</h2>
+        <a href="{% url 'periode_skp' %}" class="btn btn-outline-secondary btn-sm"><i
+                class="bi bi-calendar3 ic-calendar me-1"></i>Semua Periode</a>
     </div>
 
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+            <thead>
                 <tr>
                     <th>Periode</th>
-                    <th>Rentang Tanggal</th>
+                    <th>Tanggal</th>
                     <th>Status</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 {% for p in periode_list %}
-                    <tr>
-                        <td class="fw-semibold">{{ p.nama_periode }}</td>
-                        <td>{{ p.tanggal_mulai|date:'d M Y' }} – {{ p.tanggal_selesai|date:'d M Y' }}</td>
-                        <td>
-                            <span class="badge {% if p.status == 'DIBUKA' %}bg-success{% else %}bg-secondary{% endif %}">
-                                {{ p.get_status_display }}
-                            </span>
-                        </td>
-                        <td>
-                            <div class="d-flex flex-wrap gap-1">
-                                <a class="btn btn-primary btn-sm" href="{% url 'rekap_skp' p.id %}">Rekap & Cetak</a>
-                                <a class="btn btn-outline-primary btn-sm" href="{% url 'daftar_kegiatan' p.id 'pengajaran' %}">Pengajaran</a>
-                                <a class="btn btn-outline-primary btn-sm" href="{% url 'daftar_kegiatan' p.id 'penelitian' %}">Penelitian</a>
-                                <a class="btn btn-outline-primary btn-sm" href="{% url 'daftar_kegiatan' p.id 'pengabdian' %}">Pengabdian</a>
-                                <a class="btn btn-outline-primary btn-sm" href="{% url 'daftar_kegiatan' p.id 'penunjang' %}">Penunjang</a>
-                            </div>
-                        </td>
-                    </tr>
+                <tr>
+                    <td class="fw-semibold">{{ p.nama_periode }}</td>
+                    <td class="small">{{ p.tanggal_mulai|date:'d M Y' }} – {{ p.tanggal_selesai|date:'d M Y' }}</td>
+                    <td>
+                        <span class="badge {% if p.status == 'DIBUKA' %}bg-success{% else %}bg-secondary{% endif %}">
+                            {{ p.get_status_display }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="d-flex flex-wrap gap-1">
+                            <a class="btn btn-primary btn-sm" href="{% url 'rekap_skp' p.id %}"><i
+                                    class="bi bi-file-earmark-bar-graph me-1"></i>Rekap</a>
+                            <a class="btn btn-outline-primary btn-sm"
+                                href="{% url 'daftar_kegiatan' p.id 'pengajaran' %}"><i
+                                    class="bi bi-easel2-fill ic-ajar me-1"></i>Pengajaran</a>
+                            <a class="btn btn-outline-primary btn-sm"
+                                href="{% url 'daftar_kegiatan' p.id 'penelitian' %}"><i
+                                    class="bi bi-journal-richtext ic-teliti me-1"></i>Penelitian</a>
+                            <a class="btn btn-outline-primary btn-sm"
+                                href="{% url 'daftar_kegiatan' p.id 'pengabdian' %}"><i
+                                    class="bi bi-people-fill ic-abdi me-1"></i>Pengabdian</a>
+                            <a class="btn btn-outline-primary btn-sm"
+                                href="{% url 'daftar_kegiatan' p.id 'penunjang' %}"><i
+                                    class="bi bi-stars ic-tunjang me-1"></i>Penunjang</a>
+                        </div>
+                    </td>
+                </tr>
                 {% empty %}
-                    <tr>
-                        <td colspan="4" class="text-muted text-center py-4">
-                            Periode SKP belum tersedia. Silakan lengkapi TMT Anda melalui menu
-                            <a href="{% url 'profil_dosen' %}">Profil Dosen</a>.
-                        </td>
-                    </tr>
+                <tr>
+                    <td colspan="4" class="text-muted text-center py-4">
+                        Belum ada periode SKP yang dibuka oleh Admin.
+                    </td>
+                </tr>
                 {% endfor %}
             </tbody>
         </table>

@@ -1,14 +1,16 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra{% endblock %}</title>
+    <title>{% block title %}Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}</title>
     <link rel="icon" type="image/png" href="{% url 'logo_icon_png' %}">
     <link rel="shortcut icon" href="{% url 'favicon_ico' %}">
     <link rel="apple-touch-icon" href="{% url 'logo_icon_png' %}">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
         :root {
             --skp-maroon: #7E1A4C;
@@ -25,46 +27,104 @@
             --bs-link-hover-color: #5C1136;
             --bs-link-hover-color-rgb: 92, 17, 54;
         }
+
         body {
             background-color: var(--skp-bg);
             color: #1f2937;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
+            font-size: 0.9375rem;
         }
+
         a {
             color: var(--skp-maroon);
         }
+
         a:hover {
             color: var(--skp-maroon-dark);
         }
+
         .navbar-skp {
             background: linear-gradient(135deg, var(--skp-maroon-dark) 0%, var(--skp-maroon) 100%);
+            padding-top: 0.7rem;
+            padding-bottom: 0.7rem;
         }
+
         .navbar-skp .nav-link {
-            color: rgba(255, 255, 255, 0.92);
+            color: rgba(255, 255, 255, 0.88);
             font-weight: 500;
+            font-size: 0.9rem;
+            padding: 0.4rem 0.7rem;
+            border-radius: 8px;
+            transition: background-color 0.15s ease, color 0.15s ease;
         }
-        .navbar-skp .nav-link:hover {
+
+        .navbar-skp .nav-link:hover,
+        .navbar-skp .nav-link.active {
             color: #ffffff;
-            text-decoration: underline;
+            background-color: rgba(255, 255, 255, 0.14);
+            text-decoration: none;
         }
+
         .card-skp {
-            border: 1px solid #eadfe2;
-            border-radius: 12px;
-            box-shadow: 0 4px 16px rgba(92, 17, 54, 0.06);
+            border: 1px solid #ece4e7;
+            border-radius: 14px;
+            box-shadow: 0 2px 12px rgba(92, 17, 54, 0.045);
         }
+
         .stat-value {
-            font-size: 1.9rem;
+            font-size: 1.75rem;
             font-weight: 700;
             color: var(--skp-maroon);
+            line-height: 1.2;
         }
+
+        .section-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #6B7280;
+        }
+
+        .step-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .step-pill {
+            font-size: 0.78rem;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid #E5E7EB;
+            background: #F9FAFB;
+            color: #6B7280;
+            font-weight: 500;
+        }
+
+        .step-pill.is-done {
+            background: #DCFCE7;
+            border-color: #BBF7D0;
+            color: #166534;
+        }
+
+        .step-pill.is-current {
+            background: var(--skp-maroon);
+            border-color: var(--skp-maroon);
+            color: #FFFFFF;
+            font-weight: 600;
+        }
+
         .text-primary {
             color: var(--skp-maroon) !important;
         }
+
         .bg-primary {
             background-color: var(--skp-maroon) !important;
         }
+
         .btn-primary {
             --bs-btn-bg: #7E1A4C;
             --bs-btn-border-color: #7E1A4C;
@@ -77,11 +137,13 @@
             background-color: var(--skp-maroon);
             border-color: var(--skp-maroon);
         }
+
         .btn-primary:hover,
         .btn-primary:focus {
             background-color: var(--skp-maroon-dark);
             border-color: var(--skp-maroon-dark);
         }
+
         .btn-outline-primary {
             --bs-btn-color: #7E1A4C;
             --bs-btn-border-color: #7E1A4C;
@@ -92,38 +154,45 @@
             color: var(--skp-maroon);
             border-color: var(--skp-maroon);
         }
+
         .btn-outline-primary:hover,
         .btn-outline-primary:focus {
             background-color: var(--skp-maroon);
             border-color: var(--skp-maroon);
             color: #ffffff;
         }
+
         .form-control:focus,
         .form-select:focus {
             border-color: var(--skp-maroon-light);
             box-shadow: 0 0 0 0.25rem rgba(126, 26, 76, 0.2);
         }
+
         .alert-info {
             background-color: var(--skp-maroon-soft);
             color: var(--skp-maroon-dark);
             border-color: var(--skp-maroon-border);
         }
+
         .badge-tambahan {
             background-color: var(--skp-maroon-soft);
             color: var(--skp-maroon);
             border: 1px solid var(--skp-maroon-border);
         }
+
         /* Gaya tabel global seragam (garis grid vertikal & horizontal tipis, header abu-abu lembut, baris putih bersih) */
         .table-responsive {
             border-radius: 6px;
         }
+
         .table {
             border-collapse: collapse !important;
             border: 1px solid #E5E7EB;
             background-color: #FFFFFF;
             margin-bottom: 0;
         }
-        .table > thead > tr > th {
+
+        .table>thead>tr>th {
             background-color: #F4F5F7 !important;
             color: #1F2937 !important;
             font-weight: 600;
@@ -132,8 +201,9 @@
             padding: 12px 14px;
             vertical-align: middle;
         }
-        .table > tbody > tr > td,
-        .table > tbody > tr > th {
+
+        .table>tbody>tr>td,
+        .table>tbody>tr>th {
             background-color: #FFFFFF !important;
             color: #374151;
             font-size: 0.875rem;
@@ -141,25 +211,30 @@
             padding: 12px 14px;
             vertical-align: middle;
         }
-        .table-hover > tbody > tr:hover > td,
-        .table-hover > tbody > tr:hover > th {
+
+        .table-hover>tbody>tr:hover>td,
+        .table-hover>tbody>tr:hover>th {
             background-color: #F9FAFB !important;
             --bs-table-hover-bg: #F9FAFB;
         }
+
         .table .btn-sm {
             border-radius: 4px;
             font-size: 0.8125rem;
             padding: 5px 12px;
             font-weight: 500;
         }
+
         main {
             flex: 1;
         }
+
         .navbar-skp .navbar-brand {
             font-size: 1rem;
             white-space: normal;
             line-height: 1.3;
         }
+
         .skp-page-loader {
             position: fixed;
             inset: 0;
@@ -170,9 +245,11 @@
             background: rgba(248, 245, 246, 0.65);
             backdrop-filter: blur(1.5px);
         }
+
         .skp-page-loader.is-active {
             display: flex;
         }
+
         .skp-spinner {
             width: 36px;
             height: 36px;
@@ -181,22 +258,209 @@
             border-radius: 50%;
             animation: skp-spin 0.65s linear infinite;
         }
+
         @keyframes skp-spin {
             to {
                 transform: rotate(360deg);
             }
         }
+
+        .icon-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: var(--skp-maroon-soft);
+            color: var(--skp-maroon);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+
+        .icon-badge--chart {
+            background: #DBEAFE;
+            color: #2563EB;
+        }
+
+        .icon-badge--check {
+            background: #D1FAE5;
+            color: #059669;
+        }
+
+        .icon-badge--folder {
+            background: #FFEDD5;
+            color: #EA580C;
+        }
+
+        .icon-badge--dosen {
+            background: #CCFBF1;
+            color: #0D9488;
+        }
+
+        .icon-badge--calendar {
+            background: #EDE9FE;
+            color: #7C3AED;
+        }
+
+        .icon-badge--task {
+            background: #E0F2FE;
+            color: #0284C7;
+        }
+
+        .icon-badge--pejabat {
+            background: #E0E7FF;
+            color: #4F46E5;
+        }
+
+        .icon-badge--word {
+            background: #DBEAFE;
+            color: #2B579A;
+        }
+
+        .icon-badge--security {
+            background: #FEE2E2;
+            color: #DC2626;
+        }
+
+        .icon-badge--award {
+            background: #FEF3C7;
+            color: #D97706;
+        }
+
+        .ic-word {
+            color: #2B579A !important;
+        }
+
+        .ic-pdf {
+            color: #DC2626 !important;
+        }
+
+        .ic-zip {
+            color: #D97706 !important;
+        }
+
+        .ic-award {
+            color: #D97706 !important;
+        }
+
+        .ic-check {
+            color: #059669 !important;
+        }
+
+        .ic-chart {
+            color: #2563EB !important;
+        }
+
+        .ic-folder {
+            color: #EA580C !important;
+        }
+
+        .ic-dosen {
+            color: #0D9488 !important;
+        }
+
+        .ic-calendar {
+            color: #7C3AED !important;
+        }
+
+        .ic-ajar {
+            color: #2563EB !important;
+        }
+
+        .ic-teliti {
+            color: #7C3AED !important;
+        }
+
+        .ic-abdi {
+            color: #059669 !important;
+        }
+
+        .ic-tunjang {
+            color: #D97706 !important;
+        }
+
+        .ic-rekap {
+            color: #0284C7 !important;
+        }
+
+        .ic-info {
+            color: #0284C7 !important;
+        }
+
+        .btn-primary .ic-word,
+        .btn-primary .ic-zip,
+        .btn-success .ic-pdf,
+        .btn-success .ic-word,
+        .btn-success .ic-zip {
+            color: #FFFFFF !important;
+        }
+
+        .btn-outline-word {
+            color: #2B579A;
+            border-color: #2B579A;
+            background: #FFFFFF;
+        }
+
+        .btn-outline-word:hover {
+            color: #FFFFFF;
+            background: #2B579A;
+            border-color: #2B579A;
+        }
+
+        .btn-outline-word:hover .ic-word {
+            color: #FFFFFF !important;
+        }
+
+        .navbar-skp .nav-link i {
+            margin-right: 5px;
+        }
+
+        .nav-ic-dash {
+            color: #FDE68A;
+        }
+
+        .nav-ic-jad {
+            color: #FCD34D;
+        }
+
+        .nav-ic-aa {
+            color: #6EE7B7;
+        }
+
+        .nav-ic-vis {
+            color: #93C5FD;
+        }
+
+        .nav-ic-skp {
+            color: #C4B5FD;
+        }
+
+        .nav-ic-prof {
+            color: #5EEAD4;
+        }
+
+        .nav-ic-arsip {
+            color: #FDBA74;
+        }
+
+        .nav-ic-dosen {
+            color: #99F6E4;
+        }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
+
 <body>
     <div id="skpPageLoader" class="skp-page-loader" aria-hidden="true">
         <div class="skp-spinner" role="status" aria-label="Memuat"></div>
     </div>
     <nav class="navbar navbar-expand-lg navbar-dark navbar-skp shadow-sm">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="{% block brand_href %}{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}{% endblock %}">
-                {% block brand_text %}Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra{% endblock %}
+            <a class="navbar-brand fw-bold d-inline-flex align-items-center gap-2"
+                href="{% block brand_href %}{% if request.user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}{% endblock %}">
+                <i class="bi bi-mortarboard-fill" style="color: #FCD34D;"></i>
+                <span>{% block brand_text %}Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}</span>
             </a>
             {% if request.user.is_authenticated %}
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSkp" aria-controls="navbarSkp" aria-expanded="false" aria-label="Buka navigasi">
@@ -207,24 +471,67 @@
                         {% block navbar_links %}
                             {% if request.user.data_dosen and not request.user.data_dosen.wajib_ganti_password %}
                                 <li class="nav-item">
-                                    <a class="nav-link" href="{% url 'dashboard' %}">Dashboard</a>
+                                    <a class="nav-link" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2 nav-ic-dash"></i>Dashboard</a>
                                 </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{% url 'profil_dosen' %}">Profil</a>
+                                <li class="nav-item dropdown ms-lg-2">
+                                    <a class="nav-link dropdown-toggle btn btn-outline-light btn-sm px-3 py-1 d-inline-flex align-items-center gap-2" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" style="color: #FFFFFF; border-color: rgba(255,255,255,0.45);">
+                                        {% if request.user.data_dosen.foto_profil %}
+                                            <img src="{% url 'foto_profil_dosen' request.user.data_dosen.id %}?v={{ request.user.data_dosen.foto_profil.name|urlencode }}" alt="" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(255,255,255,0.85);">
+                                        {% else %}
+                                            <i class="bi bi-person-circle nav-ic-prof me-0"></i>
+                                        {% endif %}
+                                        <span>{{ request.user.data_dosen.nama_lengkap|truncatechars:22 }}</span>
+                                    </a>
+                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2" style="min-width: 245px; border-radius: 10px;">
+                                        <li class="px-3 py-2 border-bottom d-flex align-items-center gap-2">
+                                            {% if request.user.data_dosen.foto_profil %}
+                                                <img src="{% url 'foto_profil_dosen' request.user.data_dosen.id %}?v={{ request.user.data_dosen.foto_profil.name|urlencode }}" alt="" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #F0C6DC; flex-shrink: 0;">
+                                            {% else %}
+                                                <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 36px; height: 36px; background: #FDF2F8; color: #7E1A4C; flex-shrink: 0;"><i class="bi bi-person-fill"></i></span>
+                                            {% endif %}
+                                            <div class="overflow-hidden">
+                                                <div class="fw-semibold small text-dark text-truncate">{{ request.user.data_dosen.nama_lengkap }}</div>
+                                                <div class="text-muted text-truncate" style="font-size: 0.75rem;">{{ request.user.data_dosen.homebase_prodi|default:'Dosen Universitas Nusa Putra' }}</div>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item small py-2" href="{% url 'profil_dosen' %}"><i class="bi bi-person-circle ic-dosen me-2"></i>Profil Dosen</a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item small py-2" href="{% url 'periode_skp' %}"><i class="bi bi-calendar-check-fill ic-calendar me-2"></i>Pembuatan SKP</a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item small py-2" href="{% url 'riwayat_dokumen' %}"><i class="bi bi-folder2-open ic-folder me-2"></i>Arsip Dokumen</a>
+                                        </li>
+                                        <li>
+                                            <button type="button" class="dropdown-item small py-2" data-bs-toggle="modal" data-bs-target="#modalInfoJAD"><i class="bi bi-info-circle-fill ic-info me-2"></i>Informasi Persyaratan JAD</button>
+                                        </li>
+                                        {% if request.user.data_dosen.is_tim_penilai_aa or request.user.is_staff or request.user.is_superuser %}
+                                            <li><hr class="dropdown-divider my-1"></li>
+                                            <li>
+                                                <a class="dropdown-item small py-2" href="{% url 'jad_panel_aa' %}"><i class="bi bi-clipboard2-check-fill ic-check me-2"></i>Panel Penilai AA</a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item small py-2" href="{% url 'jad_visualisasi' %}"><i class="bi bi-pie-chart-fill ic-chart me-2"></i>Visualisasi JAD</a>
+                                            </li>
+                                        {% endif %}
+                                        <li><hr class="dropdown-divider my-1"></li>
+                                        <li>
+                                            <form method="post" action="{% url 'logout' %}" data-loader-type="auth">
+                                                {% csrf_token %}
+                                                <button type="submit" class="dropdown-item small py-2 text-danger fw-semibold"><i class="bi bi-box-arrow-right me-2"></i>Keluar</button>
+                                            </form>
+                                        </li>
+                                    </ul>
                                 </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{% url 'periode_skp' %}">Periode SKP</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{% url 'riwayat_dokumen' %}">Riwayat Dokumen</a>
+                            {% else %}
+                                <li class="nav-item ms-lg-2">
+                                    <form method="post" action="{% url 'logout' %}" class="d-inline" data-loader-type="auth">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-outline-light btn-sm"><i class="bi bi-box-arrow-right me-1"></i>Keluar</button>
+                                    </form>
                                 </li>
                             {% endif %}
-                            <li class="nav-item ms-lg-2">
-                                <form method="post" action="{% url 'logout' %}" class="d-inline" data-loader-type="auth">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-outline-light btn-sm">Keluar</button>
-                                </form>
-                            </li>
                         {% endblock %}
                     </ul>
                 </div>
@@ -234,96 +541,234 @@
 
     <main class="container py-4">
         {% if messages %}
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">
-                    {{ message }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
-                </div>
-            {% endfor %}
+        {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show"
+            role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+        </div>
+        {% endfor %}
         {% endif %}
 
         {% block content %}{% endblock %}
     </main>
 
     <footer class="text-center py-3 text-muted border-top bg-white">
-        <small>Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra</small>
+        <small>Jabatan Akademik Dosen Universitas Nusa Putra</small>
     </footer>
 
+    <!-- Modal Informasi Persyaratan Pengajuan JAD (Dapat Dibuka & Ditutup) -->
+    <div class="modal fade" id="modalInfoJAD" tabindex="-1" aria-labelledby="modalInfoJADLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
+                <div class="modal-header text-white"
+                    style="background: linear-gradient(135deg, #5C1136 0%, #7E1A4C 100%);">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-info-circle-fill fs-5" style="color: #FCD34D;"></i>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0" id="modalInfoJADLabel">Informasi Persyaratan Pengajuan
+                                JAD</h5>
+                            <div class="small" style="opacity: 0.9;">Ketentuan Umum Kelayakan Kenaikan Jabatan Akademik
+                                Dosen</div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="small text-muted mb-3">
+                        Sebelum mengajukan usulan kenaikan <strong>Jabatan Akademik Dosen (JAD)</strong>, dosen pengusul
+                        wajib memastikan seluruh ketentuan akademik dan administratif berikut telah terpenuhi:
+                    </p>
+
+                    <div class="d-flex flex-column gap-3">
+                        <!-- Syarat 1 -->
+                        <div class="border rounded-3 p-3 bg-light">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="icon-badge icon-badge--calendar"><i
+                                        class="bi bi-calendar-check-fill"></i></span>
+                                <div>
+                                    <h6 class="fw-bold mb-1">1. Pemenuhan Masa Kerja (TMT Jabatan Fungsional)</h6>
+                                    <p class="small text-muted mb-0">
+                                        Dosen pengusul telah memenuhi persyaratan minimal masa kerja terhitung sejak
+                                        <strong>Terhitung Mulai Tanggal (TMT) Jabatan Fungsional</strong> terakhir
+                                        sesuai regulasi kenaikan jabatan akademik (minimal <strong>2 tahun</strong>
+                                        untuk setiap kenaikan jenjang).
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Syarat 2 -->
+                        <div class="border rounded-3 p-3 bg-light">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="icon-badge icon-badge--check"><i class="bi bi-patch-check-fill"></i></span>
+                                <div>
+                                    <h6 class="fw-bold mb-1">2. Penyelesaian &amp; Penilaian Beban Kerja Dosen (BKD)
+                                    </h6>
+                                    <p class="small text-muted mb-0">
+                                        Dosen pengusul telah menyelesaikan seluruh kewajiban pelaporan <strong>Beban
+                                            Kerja Dosen (BKD)</strong> pada periode yang dipersyaratkan serta telah
+                                        <strong>dinilai dan dinyatakan memenuhi oleh Asesor BKD</strong>.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Syarat 3 -->
+                        <div class="border rounded-3 p-3 bg-light">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="icon-badge icon-badge--word"><i
+                                        class="bi bi-journal-bookmark-fill"></i></span>
+                                <div class="w-100">
+                                    <h6 class="fw-bold mb-1">3. Publikasi Karya Ilmiah (Syarat Khusus Penelitian)</h6>
+                                    <p class="small text-muted mb-2">
+                                        Dosen pengusul telah memublikasikan artikel ilmiah pada jurnal terakreditasi
+                                        nasional atau bereputasi internasional sebagai <strong>Penulis Pertama</strong>,
+                                        dengan ketentuan indeksasi sebagai berikut:
+                                    </p>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm bg-white mb-2 small">
+                                            <thead>
+                                                <tr>
+                                                    <th>Jenjang Pengajuan JAD</th>
+                                                    <th>Jurnal Nasional (SINTA)</th>
+                                                    <th>Jurnal Internasional (Scopus)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td class="fw-semibold">Tenaga Pengajar → Asisten Ahli → Lektor</td>
+                                                    <td>Minimal <strong>SINTA 4</strong> (Penulis Pertama)</td>
+                                                    <td><strong>Scopus Q4 – Q1</strong> (Penulis Pertama)</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="fw-semibold">Lektor → Lektor Kepala</td>
+                                                    <td>Minimal <strong>SINTA 3</strong> (Penulis Pertama)</td>
+                                                    <td><strong>Scopus Q4 – Q1</strong> (Penulis Pertama)</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="fw-semibold">Lektor Kepala → Profesor/Guru Besar</td>
+                                                    <td>Minimal <strong>SINTA 3</strong> (pendukung sesuai ketentuan)
+                                                    </td>
+                                                    <td>Minimal <strong>Scopus Q2</strong> (Q2 atau Q1, Penulis Pertama)
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="small text-muted">
+                                        <i class="bi bi-asterisk text-danger me-1" style="font-size: 0.7rem;"></i>
+                                        <em>Catatan: Publikasi terindeks <strong>Scopus Q4–Q1</strong> berlaku untuk
+                                            pengajuan seluruh jenjang jabatan akademik, <strong>kecuali</strong>
+                                            pengajuan jenjang <strong>Profesor/Guru Besar</strong> yang mempersyaratkan
+                                            minimal <strong>Scopus Q2</strong>.</em>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-white">
+                    <button type="button" class="btn btn-primary btn-sm px-4" data-bs-dismiss="modal">
+                        <i class="bi bi-check2 me-1"></i>Mengerti &amp; Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+    {% if request.user.is_authenticated %}
     <script>
-    (function () {
-        const loader = document.getElementById('skpPageLoader');
-        if (!loader) return;
-
-        let hideTimer = null;
-
-        function showLoader() {
-            if (hideTimer) {
-                clearTimeout(hideTimer);
-                hideTimer = null;
+        window.addEventListener('pageshow', function (event) {
+            var navEntries = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation') : [];
+            var isBackForward = navEntries.length > 0 && navEntries[0].type === 'back_forward';
+            if (event.persisted || isBackForward) {
+                window.location.reload();
             }
-            loader.classList.add('is-active');
-        }
+        });
+    </script>
+    {% endif %}
+    <script>
+        (function () {
+            const loader = document.getElementById('skpPageLoader');
+            if (!loader) return;
 
-        function hideLoader() {
-            if (hideTimer) {
-                clearTimeout(hideTimer);
-                hideTimer = null;
+            let hideTimer = null;
+
+            function showLoader() {
+                if (hideTimer) {
+                    clearTimeout(hideTimer);
+                    hideTimer = null;
+                }
+                loader.classList.add('is-active');
             }
-            loader.classList.remove('is-active');
-        }
 
-        window.addEventListener('pageshow', function () {
-            hideLoader();
-            document.querySelectorAll('form[data-skp-submitting]').forEach(function (f) {
-                delete f.dataset.skpSubmitting;
+            function hideLoader() {
+                if (hideTimer) {
+                    clearTimeout(hideTimer);
+                    hideTimer = null;
+                }
+                loader.classList.remove('is-active');
+            }
+
+            window.addEventListener('pageshow', function () {
+                hideLoader();
+                document.querySelectorAll('form[data-skp-submitting]').forEach(function (f) {
+                    delete f.dataset.skpSubmitting;
+                });
             });
-        });
 
-        document.addEventListener('click', function (event) {
-            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-                return;
-            }
-            const link = event.target.closest('a[href]');
-            if (!link) return;
-            const href = link.getAttribute('href') || '';
-            if (
-                !href ||
-                href.startsWith('#') ||
-                href.startsWith('javascript:') ||
-                link.hasAttribute('download') ||
-                link.hasAttribute('data-bs-toggle') ||
-                (link.target && link.target !== '_self') ||
-                link.origin !== window.location.origin
-            ) {
-                return;
-            }
-            const isDownloadLink = href.indexOf('/unduh/') !== -1;
-            showLoader();
-            if (isDownloadLink) {
-                hideTimer = setTimeout(hideLoader, 700);
-            }
-        });
+            document.addEventListener('click', function (event) {
+                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                    return;
+                }
+                const link = event.target.closest('a[href]');
+                if (!link) return;
+                const href = link.getAttribute('href') || '';
+                if (
+                    !href ||
+                    href.startsWith('#') ||
+                    href.startsWith('javascript:') ||
+                    link.hasAttribute('download') ||
+                    link.hasAttribute('data-bs-toggle') ||
+                    (link.target && link.target !== '_self') ||
+                    link.origin !== window.location.origin
+                ) {
+                    return;
+                }
+                const isDownloadLink = href.indexOf('/unduh/') !== -1;
+                showLoader();
+                if (isDownloadLink) {
+                    hideTimer = setTimeout(hideLoader, 700);
+                }
+            });
 
-        document.addEventListener('submit', function (event) {
-            if (event.defaultPrevented) return;
-            const form = event.target;
-            if (!form || form.tagName !== 'FORM' || form.dataset.skpSubmitting === '1') return;
+            document.addEventListener('submit', function (event) {
+                if (event.defaultPrevented) return;
+                const form = event.target;
+                if (!form || form.tagName !== 'FORM' || form.dataset.skpSubmitting === '1') return;
 
-            const action = (form.getAttribute('action') || '').toLowerCase();
-            const isDownloadForm = action.indexOf('/generate/') !== -1;
+                const action = (form.getAttribute('action') || '').toLowerCase();
+                const isDownloadForm = (
+                    form.dataset.noLoader === '1'
+                    || action.indexOf('/generate/') !== -1
+                    || action.indexOf('/bundle/') !== -1
+                );
 
-            form.dataset.skpSubmitting = '1';
-            showLoader();
-            if (isDownloadForm) {
-                hideTimer = setTimeout(function () {
-                    delete form.dataset.skpSubmitting;
-                    hideLoader();
-                }, 700);
-            }
-        });
-    })();
+                form.dataset.skpSubmitting = '1';
+                showLoader();
+                if (isDownloadForm) {
+                    hideTimer = setTimeout(function () {
+                        delete form.dataset.skpSubmitting;
+                        hideLoader();
+                    }, 700);
+                }
+            });
+        })();
     </script>
     {% block extra_js %}{% endblock %}
 </body>
+
 </html>

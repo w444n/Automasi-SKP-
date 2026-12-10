@@ -5,17 +5,19 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
-        <h1 class="h4 fw-bold mb-1">Kegiatan {{ kategori_nama }}</h1>
+        <h1 class="h4 fw-bold mb-1">
+            {% if kategori == 'PENGAJARAN' %}<i class="bi bi-easel2-fill ic-ajar me-2"></i>{% elif kategori == 'PENELITIAN' %}<i class="bi bi-journal-richtext ic-teliti me-2"></i>{% elif kategori == 'PENGABDIAN' %}<i class="bi bi-people-fill ic-abdi me-2"></i>{% else %}<i class="bi bi-stars ic-tunjang me-2"></i>{% endif %}Kegiatan {{ kategori_nama }}
+        </h1>
         <p class="text-muted small mb-0">
             {{ periode.nama_periode }} ({{ periode.tanggal_mulai|date:'d M Y' }} – {{ periode.tanggal_selesai|date:'d M Y' }})
         </p>
     </div>
     <div class="d-flex flex-wrap gap-1">
-        <a class="btn btn-sm {% if kategori == 'PENGAJARAN' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'pengajaran' %}">Pengajaran</a>
-        <a class="btn btn-sm {% if kategori == 'PENELITIAN' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'penelitian' %}">Penelitian</a>
-        <a class="btn btn-sm {% if kategori == 'PENGABDIAN' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'pengabdian' %}">Pengabdian</a>
-        <a class="btn btn-sm {% if kategori == 'PENUNJANG' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'penunjang' %}">Penunjang</a>
-        <a class="btn btn-sm btn-secondary" href="{% url 'rekap_skp' periode.id %}">Kembali ke Rekap</a>
+        <a class="btn btn-sm {% if kategori == 'PENGAJARAN' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'pengajaran' %}"><i class="bi bi-easel2-fill {% if kategori != 'PENGAJARAN' %}ic-ajar {% endif %}me-1"></i>Pengajaran</a>
+        <a class="btn btn-sm {% if kategori == 'PENELITIAN' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'penelitian' %}"><i class="bi bi-journal-richtext {% if kategori != 'PENELITIAN' %}ic-teliti {% endif %}me-1"></i>Penelitian</a>
+        <a class="btn btn-sm {% if kategori == 'PENGABDIAN' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'pengabdian' %}"><i class="bi bi-people-fill {% if kategori != 'PENGABDIAN' %}ic-abdi {% endif %}me-1"></i>Pengabdian</a>
+        <a class="btn btn-sm {% if kategori == 'PENUNJANG' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'daftar_kegiatan' periode.id 'penunjang' %}"><i class="bi bi-stars {% if kategori != 'PENUNJANG' %}ic-tunjang {% endif %}me-1"></i>Penunjang</a>
+        <a class="btn btn-sm btn-secondary" href="{% url 'rekap_skp' periode.id %}"><i class="bi bi-file-earmark-bar-graph-fill me-1"></i>Kembali ke Rekap</a>
     </div>
 </div>
 
@@ -39,10 +41,14 @@
                     {{ field }}
                 {% else %}
                     <div class="{% if kategori == 'PENGAJARAN' %}col-md-6{% else %}col-12{% endif %}">
-                        <label for="{{ field.id_for_label }}" class="form-label fw-semibold">
+                        <label {% if field.name != 'kategori_pelaksanaan' %}for="{{ field.id_for_label }}"{% endif %} class="form-label fw-semibold">
                             {{ field.label }}
                         </label>
-                        {{ field }}
+                        {% if field.name == 'kategori_pelaksanaan' and kategori_tree %}
+                            {% include 'skp/_kategori_pelaksanaan_box.html' %}
+                        {% else %}
+                            {{ field }}
+                        {% endif %}
                         {% for err in field.errors %}
                             <div class="text-danger small mt-1">{{ err }}</div>
                         {% endfor %}
@@ -52,8 +58,8 @@
         </div>
 
         <div class="d-flex gap-2 mt-4">
-            <button type="submit" class="btn btn-primary">Simpan Kegiatan</button>
-            <a class="btn btn-outline-secondary" href="{% url 'rekap_skp' periode.id %}">Lihat Rekap SKP</a>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle me-1"></i>Simpan Kegiatan</button>
+            <a class="btn btn-outline-secondary" href="{% url 'rekap_skp' periode.id %}"><i class="bi bi-file-earmark-bar-graph me-1"></i>Lihat Rekap SKP</a>
         </div>
     </form>
 </div>
@@ -86,10 +92,11 @@
                     </tr>
                 {% elif kategori == 'PENGABDIAN' %}
                     <tr>
-                        <th>Judul Kegiatan</th>
-                        <th>Uraian Kegiatan &amp; Lokasi</th>
-                        <th>Tahun Kegiatan</th>
-                        <th>Nomor SK Penugasan</th>
+                        <th>Kategori Kegiatan</th>
+                        <th>Judul Kegiatan/Artikel Pengabdian</th>
+                        <th>Uraian Kegiatan &amp; Lokasi/Uraian Artikel Pengabdian</th>
+                        <th>Tahun Kegiatan/Publish Artikel Pengabdian</th>
+                        <th>Nomor SK Penugasan/Tautan Artikel Pengabdian</th>
                         <th>Aksi</th>
                     </tr>
                 {% else %}
@@ -125,10 +132,21 @@
                                 {% endif %}
                             </td>
                         {% elif kategori == 'PENGABDIAN' %}
+                            <td class="small">{{ x.kategori_pelaksanaan|default:'-' }}</td>
                             <td class="fw-semibold">{{ x.judul_kegiatan|default:'-' }}</td>
                             <td class="small">{{ x.uraian_kegiatan|default:'-'|linebreaksbr }}</td>
                             <td>{{ x.tahun_kegiatan|default:'-' }}</td>
-                            <td>{{ x.nomor_sk|default:x.bukti_dukung|default:'-' }}</td>
+                            <td class="small">
+                                {% if x.nomor_sk %}
+                                    {% if 'http://' in x.nomor_sk or 'https://' in x.nomor_sk %}
+                                        <a href="{{ x.nomor_sk }}" target="_blank" rel="noopener">{{ x.nomor_sk }}</a>
+                                    {% else %}
+                                        {{ x.nomor_sk }}
+                                    {% endif %}
+                                {% else %}
+                                    {{ x.bukti_dukung|default:'-' }}
+                                {% endif %}
+                            </td>
                         {% else %}
                             <td class="fw-semibold">{{ x.judul_kegiatan|default:'-' }}</td>
                             <td>{{ x.profesi_peran|default:'-' }}</td>
@@ -150,7 +168,7 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="{% if kategori == 'PENUNJANG' %}4{% else %}5{% endif %}" class="text-muted text-center py-4">
+                        <td colspan="{% if kategori == 'PENGABDIAN' %}6{% elif kategori == 'PENUNJANG' %}4{% else %}5{% endif %}" class="text-muted text-center py-4">
                             Belum ada kegiatan pada kategori {{ kategori_nama }}.
                         </td>
                     </tr>

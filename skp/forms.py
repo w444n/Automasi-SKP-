@@ -1,3 +1,5 @@
+import io
+import os
 from datetime import date
 from pathlib import Path
 
@@ -5,10 +7,12 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
+from PIL import Image, ImageOps
 
-from .models import Dosen, KegiatanDosen
+from .models import ALLOWED_FOTO_PROFIL_EXTS, MAX_FOTO_PROFIL_BYTES, Dosen, KegiatanDosen
 
 ALLOWED_BUKTI_EXTENSIONS = {
     '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.jpg', '.jpeg', '.png'
@@ -91,40 +95,76 @@ class ProfilDosenForm(forms.ModelForm):
     class Meta:
         model = Dosen
         fields = [
+            'foto_profil',
             'nama_lengkap',
             'nip',
             'nidn',
             'nuptk',
             'email',
+            'jenis_kelamin',
+            'tempat_lahir',
+            'tanggal_lahir',
+            'status_dosen_tetap',
+            'pendidikan_tertinggi',
+            'tahun_lulus_tertinggi',
+            'bidang_ilmu',
+            'fakultas',
             'kode_prodi',
             'homebase_prodi',
             'pangkat_golongan',
+            'tmt_pangkat_golongan',
             'jabatan_fungsional',
+            'tmt_jabatan_fungsional',
             'tmt',
         ]
         labels = {
+            'foto_profil': 'Foto Profil',
             'nama_lengkap': 'Nama Lengkap & Gelar',
             'nip': 'NIP',
             'nidn': 'NIDN',
             'nuptk': 'NUPTK',
             'email': 'Email',
+            'jenis_kelamin': 'Jenis Kelamin',
+            'tempat_lahir': 'Tempat Lahir',
+            'tanggal_lahir': 'Tanggal Lahir',
+            'status_dosen_tetap': 'Status Dosen Tetap',
+            'pendidikan_tertinggi': 'Pendidikan Tertinggi',
+            'tahun_lulus_tertinggi': 'Tahun Lulus Pendidikan Tertinggi',
+            'bidang_ilmu': 'Bidang Ilmu / Kepakaran',
+            'fakultas': 'Fakultas',
             'kode_prodi': 'Kode Program Studi',
             'homebase_prodi': 'Homebase / Program Studi',
             'pangkat_golongan': 'Pangkat / Golongan',
-            'jabatan_fungsional': 'Jabatan Fungsional',
-            'tmt': 'Tanggal Mulai Tugas (TMT)',
+            'tmt_pangkat_golongan': 'TMT Pangkat / Golongan',
+            'jabatan_fungsional': 'Jabatan Akademik / Fungsional',
+            'tmt_jabatan_fungsional': 'TMT Jabatan Fungsional (JAD)',
+            'tmt': 'Tanggal Mulai Tugas (TMT SKP)',
         }
         widgets = {
+            'foto_profil': forms.FileInput(attrs={
+                'class': 'd-none',
+                'accept': 'image/jpeg,image/png,image/webp',
+            }),
             'nama_lengkap': forms.TextInput(attrs={'class': 'form-control'}),
             'nip': forms.TextInput(attrs={'class': 'form-control'}),
             'nidn': forms.TextInput(attrs={'class': 'form-control'}),
             'nuptk': forms.TextInput(attrs={'class': 'form-control'}),
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'jenis_kelamin': forms.Select(attrs={'class': 'form-select'}),
+            'tempat_lahir': forms.TextInput(attrs={'class': 'form-control'}),
+            'tanggal_lahir': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
+            'status_dosen_tetap': forms.TextInput(attrs={'class': 'form-control'}),
+            'pendidikan_tertinggi': forms.TextInput(attrs={'class': 'form-control'}),
+            'tahun_lulus_tertinggi': forms.TextInput(attrs={'class': 'form-control'}),
+            'bidang_ilmu': forms.TextInput(attrs={'class': 'form-control'}),
+            'fakultas': forms.TextInput(attrs={'class': 'form-control'}),
             'kode_prodi': forms.TextInput(attrs={'class': 'form-control'}),
             'homebase_prodi': forms.TextInput(attrs={'class': 'form-control'}),
             'pangkat_golongan': forms.TextInput(attrs={'class': 'form-control'}),
+            'tmt_pangkat_golongan': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
             'jabatan_fungsional': forms.TextInput(attrs={'class': 'form-control'}),
-            'tmt': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
+            'tmt_jabatan_fungsional': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
+            'tmt': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
         }
 
     @staticmethod
@@ -149,6 +189,18 @@ class ProfilDosenForm(forms.ModelForm):
         if tmt and tmt > date.today():
             raise ValidationError('TMT tidak boleh melebihi tanggal hari ini.')
         return tmt
+
+    def clean_foto_profil(self):
+        foto = self.cleaned_data.get('foto_profil')
+        if not foto or not hasattr(foto, 'read'):
+            return foto
+        name = (getattr(foto, 'name', '') or '').lower()
+        if not name.endswith(ALLOWED_FOTO_PROFIL_EXTS):
+            raise ValidationError('Foto profil harus berformat JPG, JPEG, PNG, atau WEBP.')
+        size = getattr(foto, 'size', None)
+        if size is not None and size > MAX_FOTO_PROFIL_BYTES:
+            raise ValidationError('Ukuran foto profil maksimal 3 MB.')
+        return foto
 
     def clean(self):
         cleaned = super().clean()
@@ -203,11 +255,49 @@ class ProfilDosenForm(forms.ModelForm):
 
     def save(self, commit=True):
         old_nip = None
+        old_foto_name = None
         if self.instance and self.instance.pk:
-            old_nip = Dosen.objects.filter(pk=self.instance.pk).values_list('nip', flat=True).first()
+            old_row = (
+                Dosen.objects.filter(pk=self.instance.pk)
+                .values_list('nip', 'foto_profil')
+                .first()
+            )
+            if old_row:
+                old_nip, old_foto_name = old_row
+
+        uploaded_foto = self.files.get('foto_profil')
+        if uploaded_foto is not None:
+            try:
+                uploaded_foto.seek(0)
+                with Image.open(uploaded_foto) as img:
+                    img = ImageOps.exif_transpose(img)
+                    if max(img.size) > 600:
+                        img.thumbnail((600, 600), Image.Resampling.LANCZOS)
+                    ext = os.path.splitext((uploaded_foto.name or '').lower())[1]
+                    buf = io.BytesIO()
+                    if ext == '.png':
+                        img.save(buf, format='PNG', optimize=True)
+                        out_ext = '.png'
+                    elif ext == '.webp':
+                        img.save(buf, format='WEBP', quality=88)
+                        out_ext = '.webp'
+                    else:
+                        if img.mode not in ('RGB', 'L'):
+                            img = img.convert('RGB')
+                        img.save(buf, format='JPEG', quality=88, optimize=True)
+                        out_ext = '.jpg'
+                    stem = f'dosen_{self.instance.pk or "new"}_{os.urandom(4).hex()}'
+                    self.instance.foto_profil = ContentFile(buf.getvalue(), name=f'{stem}{out_ext}')
+            except Exception:
+                uploaded_foto.seek(0)
 
         with transaction.atomic():
             dosen = super().save(commit=commit)
+            if commit and uploaded_foto is not None and old_foto_name and old_foto_name != (dosen.foto_profil.name if dosen.foto_profil else ''):
+                try:
+                    dosen.foto_profil.storage.delete(old_foto_name)
+                except Exception:
+                    pass
             if commit and dosen.user_id:
                 user = dosen.user
                 changed_fields = []
@@ -293,31 +383,38 @@ class KegiatanDosenForm(forms.ModelForm):
         ],
         'PENGABDIAN': [
             (
-                'judul_kegiatan',
-                'Judul Kegiatan',
+                'kategori_pelaksanaan',
+                'Kategori Kegiatan',
                 forms.TextInput,
-                {'class': 'form-control', 'placeholder': 'Masukkan judul kegiatan pengabdian'},
+                {'class': 'form-control'},
+                False,
+            ),
+            (
+                'judul_kegiatan',
+                'Judul Kegiatan/Artikel Pengabdian',
+                forms.TextInput,
+                {'class': 'form-control', 'placeholder': 'Masukkan judul kegiatan atau artikel pengabdian'},
                 True,
             ),
             (
                 'uraian_kegiatan',
-                'Uraian Kegiatan & Lokasi',
+                'Uraian Kegiatan & Lokasi/Uraian Artikel Pengabdian',
                 forms.Textarea,
-                {'class': 'form-control', 'rows': 4, 'placeholder': 'Jelaskan uraian kegiatan dan lokasi pengabdian'},
+                {'class': 'form-control', 'rows': 4, 'placeholder': 'Jelaskan uraian kegiatan & lokasi atau uraian artikel pengabdian'},
                 True,
             ),
             (
                 'tahun_kegiatan',
-                'Tahun Kegiatan',
+                'Tahun Kegiatan/Publish Artikel Pengabdian',
                 forms.TextInput,
                 {'class': 'form-control', 'placeholder': 'Contoh: 2026'},
                 False,
             ),
             (
                 'nomor_sk',
-                'Nomor SK Penugasan',
+                'Nomor SK Penugasan/Tautan Artikel Pengabdian',
                 forms.TextInput,
-                {'class': 'form-control', 'placeholder': 'Masukkan nomor SK penugasan'},
+                {'class': 'form-control', 'placeholder': 'Masukkan nomor SK penugasan atau tautan artikel pengabdian'},
                 False,
             ),
         ],
@@ -358,6 +455,7 @@ class KegiatanDosenForm(forms.ModelForm):
             'indeks_jurnal',
             'tautan_bukti',
             'uraian_kegiatan',
+            'kategori_pelaksanaan',
             'tahun_kegiatan',
             'nomor_sk',
             'profesi_peran',
@@ -402,6 +500,12 @@ class KegiatanDosenForm(forms.ModelForm):
                 raise ValidationError(
                     'Minimal salah satu isian Periode Genap atau Periode Ganjil wajib diisi.'
                 )
+
+        if self.kategori_aktif == 'PENGABDIAN':
+            kat_pel = cleaned.get('kategori_pelaksanaan') or ''
+            allowed_opts = KegiatanDosen.get_kategori_pelaksanaan_options(self.kategori_aktif)
+            if kat_pel and kat_pel not in allowed_opts:
+                self.add_error('kategori_pelaksanaan', 'Pilihan kategori kegiatan tidak valid.')
 
         return cleaned
 
@@ -454,10 +558,12 @@ class KegiatanDosenForm(forms.ModelForm):
             }
 
         elif self.kategori_aktif == 'PENGABDIAN':
+            kat_pel = (instance.kategori_pelaksanaan or '').strip()
             tahun = (instance.tahun_kegiatan or '').strip()
             no_sk = (instance.nomor_sk or '').strip()
             instance.bukti_dukung = no_sk
             instance.detail_tambahan = {
+                'kategori_pelaksanaan': kat_pel,
                 'tahun_kegiatan': tahun,
                 'nomor_sk': no_sk,
             }

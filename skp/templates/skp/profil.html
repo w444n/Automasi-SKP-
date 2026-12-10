@@ -1,15 +1,45 @@
 {% extends 'skp/base.html' %}
 
-{% block title %}Profil Dosen · Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra{% endblock %}
+{% block title %}Profil Dosen · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
+
+{% block extra_css %}
+<style>
+    .profil-avatar-wrap {
+        width: 96px;
+        height: 96px;
+        border-radius: 50%;
+        border: 3px solid #F0C6DC;
+        background: #FDF2F8;
+        overflow: hidden;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        position: relative;
+        box-shadow: 0 4px 12px rgba(126, 26, 76, 0.12);
+    }
+    .profil-avatar-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+    .profil-avatar-fallback {
+        font-size: 2.8rem;
+        color: #7E1A4C;
+        line-height: 1;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="card card-skp p-4 bg-white">
-    <h1 class="h4 fw-bold mb-1">Profil Dosen</h1>
-    <p class="text-muted small mb-4">
-        Perbarui data identitas dan kepegawaian Anda. Periode SKP akan dibuat otomatis berdasarkan TMT.
-    </p>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h4 fw-bold mb-0"><i class="bi bi-person-circle ic-dosen me-2"></i>Profil Dosen</h1>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}"><i class="bi bi-arrow-left me-1"></i>Dashboard</a>
+    </div>
 
-    <form method="post" novalidate>
+    <form method="post" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -20,24 +50,131 @@
             </div>
         {% endif %}
 
-        <div class="row g-3">
-            {% for field in form %}
-                <div class="col-md-6">
-                    <label for="{{ field.id_for_label }}" class="form-label fw-semibold">
-                        {{ field.label }}
+        <!-- Bagian Foto Profil (Tambah / Edit / Hapus) -->
+        <div class="section-label mb-3">Foto Profil</div>
+        <div class="p-3 mb-4 rounded-3 border bg-light-subtle d-flex flex-wrap align-items-center gap-3">
+            <div class="profil-avatar-wrap">
+                {% if dosen.foto_profil %}
+                    <img id="fotoProfilPreviewImg"
+                         src="{% url 'foto_profil_dosen' dosen.id %}?v={{ dosen.foto_profil.name|urlencode }}"
+                         alt="Foto Profil {{ dosen.nama_lengkap }}"
+                         class="profil-avatar-img">
+                    <i id="fotoProfilPlaceholder" class="bi bi-person-fill profil-avatar-fallback d-none"></i>
+                {% else %}
+                    <img id="fotoProfilPreviewImg" src="" alt="Pratinjau Foto Profil" class="profil-avatar-img d-none">
+                    <i id="fotoProfilPlaceholder" class="bi bi-person-fill profil-avatar-fallback"></i>
+                {% endif %}
+            </div>
+            <div class="flex-grow-1">
+                <div class="fw-semibold text-dark mb-1">{{ dosen.nama_lengkap }}</div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <label for="{{ form.foto_profil.id_for_label }}" class="btn btn-outline-primary btn-sm mb-0" style="cursor: pointer;">
+                        {% if dosen.foto_profil %}
+                            <i class="bi bi-pencil-square me-1"></i>Edit / Ganti Foto
+                        {% else %}
+                            <i class="bi bi-camera-fill me-1"></i>Tambah Foto
+                        {% endif %}
                     </label>
-                    {{ field }}
-                    {% for err in field.errors %}
-                        <div class="text-danger small mt-1">{{ err }}</div>
-                    {% endfor %}
+                    <button type="button" id="btnBatalPilihFoto" class="btn btn-outline-secondary btn-sm d-none">
+                        <i class="bi bi-x-lg me-1"></i>Batal Pilih
+                    </button>
+                    {% if dosen.foto_profil %}
+                        <button type="submit" name="hapus_foto" value="1" formnovalidate
+                                class="btn btn-outline-danger btn-sm"
+                                onclick="return confirm('Hapus foto profil Anda saat ini?');">
+                            <i class="bi bi-trash me-1"></i>Hapus Foto
+                        </button>
+                    {% endif %}
                 </div>
+                {{ form.foto_profil }}
+                <div id="fotoProfilHint" class="small text-muted">
+                    Format JPG, JPEG, PNG, atau WEBP · Maksimal 3 MB.
+                </div>
+                {% for err in form.foto_profil.errors %}
+                    <div class="text-danger small mt-1">{{ err }}</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="section-label mb-3">Identitas &amp; Akademik</div>
+        <div class="row g-3 mb-4">
+            {% for field in form %}
+                {% if field.name != 'tmt' and field.name != 'kode_prodi' and field.name != 'foto_profil' %}
+                    <div class="col-md-6">
+                        <label for="{{ field.id_for_label }}" class="form-label small fw-semibold mb-1">{{ field.label }}</label>
+                        {{ field }}
+                        {% for err in field.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                    </div>
+                {% endif %}
             {% endfor %}
         </div>
 
-        <div class="d-flex gap-2 mt-4">
-            <button type="submit" class="btn btn-primary">Simpan Profil</button>
-            <a class="btn btn-outline-secondary" href="{% url 'dashboard' %}">Kembali ke Dashboard</a>
+        <div class="section-label border-top pt-3 mb-3">Kepegawaian SKP</div>
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <label for="{{ form.kode_prodi.id_for_label }}" class="form-label small fw-semibold mb-1">{{ form.kode_prodi.label }}</label>
+                {{ form.kode_prodi }}
+                {% for err in form.kode_prodi.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form.tmt.id_for_label }}" class="form-label small fw-semibold mb-1">{{ form.tmt.label }}</label>
+                {{ form.tmt }}
+                {% for err in form.tmt.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2-circle me-1"></i>Simpan Profil</button>
+            <a class="btn btn-outline-secondary" href="{% url 'dashboard' %}">Batal</a>
         </div>
     </form>
 </div>
+
+<script>
+(function () {
+    const fileInput = document.getElementById('{{ form.foto_profil.id_for_label }}');
+    const previewImg = document.getElementById('fotoProfilPreviewImg');
+    const placeholder = document.getElementById('fotoProfilPlaceholder');
+    const btnBatal = document.getElementById('btnBatalPilihFoto');
+    const hintEl = document.getElementById('fotoProfilHint');
+    if (!fileInput || !previewImg) return;
+
+    const initialSrc = previewImg.getAttribute('src') || '';
+    const hadInitial = Boolean(initialSrc) && !previewImg.classList.contains('d-none');
+    const defaultHint = 'Format JPG, JPEG, PNG, atau WEBP · Maksimal 3 MB.';
+
+    fileInput.addEventListener('change', function () {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            previewImg.src = e.target.result;
+            previewImg.classList.remove('d-none');
+            if (placeholder) placeholder.classList.add('d-none');
+            if (btnBatal) btnBatal.classList.remove('d-none');
+            if (hintEl) {
+                hintEl.innerHTML = '<span class="text-primary fw-semibold">Dipilih: ' + file.name + '</span> · Klik <strong>Simpan Profil</strong> untuk menyimpan foto.';
+            }
+        };
+        reader.readAsDataURL(file);
+    });
+
+    if (btnBatal) {
+        btnBatal.addEventListener('click', function () {
+            fileInput.value = '';
+            if (hadInitial) {
+                previewImg.src = initialSrc;
+                previewImg.classList.remove('d-none');
+                if (placeholder) placeholder.classList.add('d-none');
+            } else {
+                previewImg.src = '';
+                previewImg.classList.add('d-none');
+                if (placeholder) placeholder.classList.remove('d-none');
+            }
+            btnBatal.classList.add('d-none');
+            if (hintEl) hintEl.textContent = defaultHint;
+        });
+    }
+})();
+</script>
 {% endblock %}

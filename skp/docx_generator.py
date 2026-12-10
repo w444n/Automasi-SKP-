@@ -273,6 +273,13 @@ def _build_hasil_kerja_paragraphs(kode_kategori, kategori_label, items):
                 'align': WD_ALIGN_PARAGRAPH.JUSTIFY,
                 'space_after': 2,
             })
+            if getattr(item, 'kategori_pelaksanaan', ''):
+                specs.append({
+                    'text': f'Kategori: {item.kategori_pelaksanaan.strip()}',
+                    'bold': False,
+                    'align': WD_ALIGN_PARAGRAPH.JUSTIFY,
+                    'space_after': 2,
+                })
             if getattr(item, 'tahun_kegiatan', ''):
                 specs.append({
                     'text': f'Tahun Kegiatan: {item.tahun_kegiatan.strip()}',

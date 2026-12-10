@@ -1,0 +1,224 @@
+{% extends 'skp/jad/_nav_wrapper.html' %}
+
+{% block title %}Detail Pengajuan JAD · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
+
+{% block content %}
+<div class="card card-skp p-4 bg-white mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                {% if pengajuan.jalur == 'ASISTEN_AHLI' %}
+                    <span class="badge bg-warning text-dark">Asisten Ahli</span>
+                {% else %}
+                    <span class="badge badge-tambahan">{{ pengajuan.jabatan_tujuan }}</span>
+                {% endif %}
+                <span class="badge {% if pengajuan.status == 'SK_TERBIT' %}bg-success{% elif pengajuan.status == 'REVISI' %}bg-danger{% elif pengajuan.status == 'DISETUJUI' %}bg-info text-dark{% elif pengajuan.status == 'DRAFT' %}bg-secondary{% else %}bg-primary{% endif %}">
+                    {{ pengajuan.get_status_display }}
+                </span>
+            </div>
+            <h1 class="h4 fw-bold mb-1">{{ target_dosen.nama_lengkap }}</h1>
+            <div class="text-muted small">
+                {{ pengajuan.jabatan_asal|default:'-' }} → <strong class="text-dark">{{ pengajuan.jabatan_tujuan }}</strong>
+                · {{ pengajuan.bidang_ilmu }}
+                · {{ pengajuan.prodi|default:target_dosen.homebase_prodi|default:'-' }}
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% if is_admin_ctx %}{% url 'admin_jad_edit' pengajuan.id %}{% else %}{% url 'jad_edit' pengajuan.id %}{% endif %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil-square me-1"></i>Edit</a>
+            {% if pengajuan.jalur == 'ASISTEN_AHLI' and is_penilai_aa %}
+                <a href="{% if is_admin_ctx %}{% url 'admin_jad_nilai_aa' pengajuan.id %}{% else %}{% url 'jad_nilai_aa' pengajuan.id %}{% endif %}" class="btn btn-primary btn-sm"><i class="bi bi-clipboard2-check me-1"></i>Nilai &amp; SK AA</a>
+            {% endif %}
+            <a href="{% if is_admin_ctx %}{% url 'admin_jad_panel_aa' %}{% else %}{% url 'jad_list' %}{% endif %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Kembali</a>
+        </div>
+    </div>
+
+    {% if pengajuan.jalur == 'ASISTEN_AHLI' %}
+        <div class="border-top mt-3 pt-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="step-pills">
+                <span class="step-pill {% if pengajuan.status == 'DRAFT' %}is-current{% else %}is-done{% endif %}">1. Draft</span>
+                <span class="step-pill {% if pengajuan.status == 'DIAJUKAN' %}is-current{% elif pengajuan.status == 'REVISI' or pengajuan.status == 'DISETUJUI' or pengajuan.status == 'SK_TERBIT' %}is-done{% endif %}">2. Diajukan</span>
+                <span class="step-pill {% if pengajuan.status == 'REVISI' %}is-current{% elif pengajuan.status == 'DISETUJUI' or pengajuan.status == 'SK_TERBIT' %}is-done{% endif %}">3. Revisi</span>
+                <span class="step-pill {% if pengajuan.status == 'DISETUJUI' %}is-current{% elif pengajuan.status == 'SK_TERBIT' %}is-done{% endif %}">4. Disetujui</span>
+                <span class="step-pill {% if pengajuan.status == 'SK_TERBIT' %}is-current{% endif %}">5. SK Terbit</span>
+            </div>
+            {% if pengajuan.status == 'DRAFT' or pengajuan.status == 'REVISI' %}
+                <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_submit_aa' pengajuan.id %}{% else %}{% url 'jad_submit_aa' pengajuan.id %}{% endif %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-success btn-sm fw-semibold">Ajukan Sekarang →</button>
+                </form>
+            {% endif %}
+        </div>
+        {% if pengajuan.catatan_penilai %}
+            <div class="alert alert-warning py-2 px-3 mt-3 mb-0 small">
+                <strong>Catatan Penilai:</strong> {{ pengajuan.catatan_penilai }}
+            </div>
+        {% endif %}
+    {% endif %}
+</div>
+
+<!-- Unduh SK Asisten Ahli Resmi (PDF) — Muncul di Halaman User setelah status SK Terbit -->
+{% if bisa_unduh_sk_pdf_user %}
+<div class="card card-skp p-4 bg-white mb-4 border-success">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <span class="badge bg-success mb-1"><i class="bi bi-patch-check-fill me-1"></i>SK Terbit</span>
+            <h2 class="h6 fw-bold mb-1"><i class="bi bi-file-earmark-pdf-fill ic-pdf me-1"></i>Surat Keputusan (SK) Asisten Ahli Resmi (PDF)</h2>
+            <div class="small text-muted">
+                {% if pengajuan.nomor_sk_rektor %}No. SK: <strong class="text-dark">{{ pengajuan.nomor_sk_rektor }}</strong>{% endif %}
+                {% if pengajuan.tmt_sk_aa %}{% if pengajuan.nomor_sk_rektor %} · {% endif %}TMT: <strong class="text-dark">{{ pengajuan.tmt_sk_aa|date:'d M Y' }}</strong>{% endif %}
+            </div>
+        </div>
+        <a href="{% if is_admin_ctx %}{% url 'admin_jad_unduh_sk_aa_pdf' pengajuan.id %}{% else %}{% url 'jad_unduh_sk_aa_pdf' pengajuan.id %}{% endif %}" class="btn btn-danger btn-sm px-3 fw-semibold" download>
+            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Unduh SK Asisten Ahli (PDF)
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<!-- 6 Berkas Word Pengusulan -->
+<div class="card card-skp p-4 bg-white mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-file-earmark-word-fill ic-word me-2"></i>Berkas Pengusulan JAD (6 Word)</h2>
+        <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_generate_bundle' pengajuan.id 'lektor' %}{% else %}{% url 'jad_generate_bundle' pengajuan.id 'lektor' %}{% endif %}" data-no-loader="1">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-file-earmark-zip-fill me-1" style="color: #FCD34D;"></i>Unduh Semua (.ZIP)</button>
+        </form>
+    </div>
+
+    <div class="row g-2">
+        {% for code, label in lektor_docs %}
+            <div class="col-md-6">
+                <div class="border rounded-3 px-3 py-2 d-flex justify-content-between align-items-center gap-2 h-100">
+                    <span class="small fw-medium">{{ forloop.counter }}. {{ label }}</span>
+                    <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_generate_doc' pengajuan.id code %}{% else %}{% url 'jad_generate_doc' pengajuan.id code %}{% endif %}" data-no-loader="1">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-word btn-sm text-nowrap"><i class="bi bi-file-earmark-word-fill ic-word me-1"></i>Word</button>
+                    </form>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- 4 Dokumen Penetapan & SK Khusus Asisten Ahli (Khusus Admin & Tim Penilai AA) -->
+{% if pengajuan.jalur == 'ASISTEN_AHLI' and is_penilai_aa %}
+<div class="card card-skp p-4 bg-white mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="h6 fw-bold mb-0"><i class="bi bi-file-earmark-word-fill ic-word me-2"></i>Dokumen Penetapan &amp; SK Asisten Ahli (4 Word)</h2>
+            <div class="small text-muted">
+                AK Prestasi: <strong>{{ pengajuan.total_ak_prestasi }}</strong> ·
+                AK Konversi: <strong>{{ pengajuan.total_ak_konversi }}</strong> ·
+                Total AK: <strong class="text-dark">{{ pengajuan.total_ak_kumulatif }}</strong>
+                {% if pengajuan.tmt_sk_aa %} · TMT AA: <strong>{{ pengajuan.tmt_sk_aa|date:'d M Y' }}</strong>{% endif %}
+            </div>
+        </div>
+        <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_generate_bundle' pengajuan.id 'aa' %}{% else %}{% url 'jad_generate_bundle' pengajuan.id 'aa' %}{% endif %}" data-no-loader="1">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-file-earmark-zip-fill me-1" style="color: #FDE68A;"></i>Unduh 4 Dokumen (.ZIP)</button>
+        </form>
+    </div>
+
+    <div class="row g-2">
+        {% for code, label in aa_docs %}
+            <div class="col-md-6">
+                <div class="border rounded-3 px-3 py-2 d-flex justify-content-between align-items-center gap-2 h-100">
+                    <span class="small fw-medium">{{ forloop.counter }}. {{ label }}</span>
+                    <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_generate_doc' pengajuan.id code %}{% else %}{% url 'jad_generate_doc' pengajuan.id code %}{% endif %}" data-no-loader="1">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-word btn-sm text-nowrap"><i class="bi bi-file-earmark-word-fill ic-word me-1"></i>Word</button>
+                    </form>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Daftar Jurnal -->
+<div class="card card-skp p-4 bg-white mb-4">
+    <h2 class="h6 fw-bold mb-3"><i class="bi bi-journal-richtext ic-teliti me-2"></i>Karya Ilmiah ({{ karya_list|length }})</h2>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th style="width: 45px;">No</th>
+                    <th style="width: 170px;">Jenis</th>
+                    <th>Judul</th>
+                    <th>Identitas</th>
+                    <th>Tautan</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for k in karya_list %}
+                    <tr>
+                        <td class="text-center">{{ forloop.counter }}</td>
+                        <td>{{ k.jenis_karya }}</td>
+                        <td>{{ k.judul }}</td>
+                        <td class="small">{{ k.identitas_karya|default:'-' }}</td>
+                        <td class="small">
+                            {% if k.tautan %}<a href="{{ k.tautan }}" target="_blank" rel="noopener">Buka Link</a>{% else %}-{% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted py-3">Belum ada karya ilmiah.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Arsip & Riwayat -->
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card card-skp p-4 bg-white h-100">
+            <h2 class="h6 fw-bold mb-3"><i class="bi bi-folder2-open ic-folder me-2"></i>Arsip Dokumen ({{ arsip_dokumen|length }})</h2>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Dokumen</th>
+                            <th>Waktu</th>
+                            <th style="width: 90px;">File</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in arsip_dokumen %}
+                            <tr>
+                                <td class="small fw-medium">{{ d.get_jenis_dokumen_display }}</td>
+                                <td class="small text-muted">{{ d.dibuat_pada|date:'d M Y H:i' }}</td>
+                                <td>
+                                    <a href="{% if is_admin_ctx %}{% url 'admin_jad_unduh_arsip' d.id %}{% else %}{% url 'jad_unduh_arsip' d.id %}{% endif %}" class="btn btn-outline-primary btn-sm" download>Unduh</a>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="3" class="text-center text-muted py-3">Belum ada arsip.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card card-skp p-4 bg-white h-100">
+            <h2 class="h6 fw-bold mb-3"><i class="bi bi-clock-history text-primary me-2"></i>Riwayat Proses</h2>
+            {% if pengajuan.riwayat_proses %}
+                <ul class="list-group list-group-flush">
+                    {% for log in pengajuan.riwayat_proses reversed %}
+                        <li class="list-group-item px-0 py-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-semibold small">{{ log.status }}</span>
+                                <span class="text-muted" style="font-size: 0.75rem;">{{ log.waktu }}</span>
+                            </div>
+                            <div class="small text-primary">{{ log.oleh }}</div>
+                            {% if log.catatan %}<div class="small text-muted">{{ log.catatan }}</div>{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="text-muted small mb-0">Belum ada riwayat.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

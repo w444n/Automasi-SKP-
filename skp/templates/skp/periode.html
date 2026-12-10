@@ -1,17 +1,18 @@
 {% extends 'skp/base.html' %}
 
-{% block title %}Periode SKP · Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra{% endblock %}
+{% block title %}Periode SKP · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
 
 {% block content %}
 <div class="card card-skp p-4 bg-white">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
-            <h1 class="h4 fw-bold mb-1">Periode SKP</h1>
+            <h1 class="h4 fw-bold mb-1"><i class="bi bi-calendar-check-fill ic-calendar me-2"></i>Periode SKP</h1>
             <p class="text-muted small mb-0">
-                Periode SKP milik <strong>{{ dosen.nama_lengkap }}</strong> berdasarkan Tanggal Mulai Tugas (TMT).
+                Daftar periode SKP milik <strong>{{ dosen.nama_lengkap }}</strong> yang dibuka oleh Admin.
             </p>
         </div>
-        <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}">Kembali ke Dashboard</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}"><i
+                class="bi bi-arrow-left me-1"></i>Dashboard</a>
     </div>
 
     <div class="table-responsive">
@@ -29,30 +30,33 @@
             </thead>
             <tbody>
                 {% for p in periode_list %}
-                    <tr>
-                        <td>{{ forloop.counter }}</td>
-                        <td class="fw-semibold">{{ p.nama_periode }}</td>
-                        <td>{{ p.tahun }}</td>
-                        <td>{{ p.tanggal_mulai|date:'d-m-Y' }}</td>
-                        <td>{{ p.tanggal_selesai|date:'d-m-Y' }}</td>
-                        <td>
-                            <span class="badge {% if p.status == 'DIBUKA' %}bg-success{% else %}bg-secondary{% endif %}">
-                                {{ p.get_status_display }}
-                            </span>
-                        </td>
-                        <td>
-                            <div class="d-flex flex-wrap gap-1">
-                                <a class="btn btn-primary btn-sm" href="{% url 'rekap_skp' p.id %}">Buka Rekap</a>
-                                <a class="btn btn-outline-primary btn-sm" href="{% url 'daftar_kegiatan' p.id 'pengajaran' %}">Kegiatan</a>
-                            </div>
-                        </td>
-                    </tr>
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td class="fw-semibold">{{ p.nama_periode }}</td>
+                    <td>{{ p.tahun }}</td>
+                    <td>{{ p.tanggal_mulai|date:'d-m-Y' }}</td>
+                    <td>{{ p.tanggal_selesai|date:'d-m-Y' }}</td>
+                    <td>
+                        <span class="badge {% if p.status == 'DIBUKA' %}bg-success{% else %}bg-secondary{% endif %}">
+                            {{ p.get_status_display }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="d-flex flex-wrap gap-1">
+                            <a class="btn btn-primary btn-sm" href="{% url 'rekap_skp' p.id %}"><i
+                                    class="bi bi-file-earmark-bar-graph me-1"></i>Buka Rekap</a>
+                            <a class="btn btn-outline-primary btn-sm"
+                                href="{% url 'daftar_kegiatan' p.id 'pengajaran' %}"><i
+                                    class="bi bi-list-task me-1"></i>Kegiatan</a>
+                        </div>
+                    </td>
+                </tr>
                 {% empty %}
-                    <tr>
-                        <td colspan="7" class="text-muted text-center py-4">
-                            Belum ada periode SKP. Pastikan TMT sudah diisi di menu <a href="{% url 'profil_dosen' %}">Profil</a>.
-                        </td>
-                    </tr>
+                <tr>
+                    <td colspan="7" class="text-muted text-center py-4">
+                        Belum ada periode SKP yang dibuka oleh Admin.
+                    </td>
+                </tr>
                 {% endfor %}
             </tbody>
         </table>

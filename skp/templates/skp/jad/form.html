@@ -1,0 +1,316 @@
+{% extends 'skp/jad/_nav_wrapper.html' %}
+
+{% block title %}{% if pengajuan %}Edit{% else %}Buat{% endif %} Pengajuan JAD · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0"><i class="bi bi-file-earmark-plus-fill ic-award me-2"></i>{% if pengajuan %}Edit Pengajuan JAD{% else %}Buat Pengajuan JAD{% endif %}</h1>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalInfoJAD">
+            <i class="bi bi-info-circle-fill ic-info me-1"></i>Informasi Persyaratan
+        </button>
+        <a href="{% if is_admin_ctx %}{% url 'admin_jad_panel_aa' %}{% else %}{% url 'jad_list' %}{% endif %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Kembali</a>
+    </div>
+</div>
+
+{% if pilih_dosen_mode and not pengajuan %}
+<div class="card card-skp p-3 bg-white mb-3">
+    <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+        <label for="selectTargetDosen" class="small fw-semibold mb-0">Dosen Pengusul:</label>
+        <select id="selectTargetDosen" name="dosen_id" class="form-select form-select-sm" style="max-width: 420px;">
+            {% for d in dosen_choices %}
+                <option value="{{ d.id }}" {% if target_dosen and d.id == target_dosen.id %}selected{% endif %}>
+                    {{ d.nama_lengkap }} ({{ d.nidn|default:d.nuptk|default:'-' }} · {{ d.jabatan_normalisasi }})
+                </option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-outline-primary btn-sm">Muat</button>
+    </form>
+</div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {% if target_dosen %}
+        <input type="hidden" name="target_dosen_id" value="{{ target_dosen.id }}">
+    {% endif %}
+
+    {% if form.errors or formset.errors %}
+        <div class="alert alert-danger py-2 px-3 small">
+            Mohon lengkapi field wajib yang ditandai merah.
+            {{ form.non_field_errors }}
+            {{ formset.non_form_errors }}
+        </div>
+    {% endif %}
+
+    <!-- Card 1: Usulan & Kepakaran -->
+    <div class="card card-skp p-4 bg-white mb-3">
+        <div class="section-label mb-3">1. Usulan &amp; Kepakaran</div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Jalur</label>
+                {{ form.jalur }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Jabatan Saat Ini</label>
+                {{ form.jabatan_asal }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Jabatan Tujuan</label>
+                {{ form.jabatan_tujuan }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Bidang Ilmu / Kepakaran <span class="text-danger">*</span></label>
+                {{ form.bidang_ilmu }}
+                {% for e in form.bidang_ilmu.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Fakultas</label>
+                {{ form.fakultas }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Program Studi</label>
+                {{ form.prodi }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Card 2: Jurnal / Karya Ilmiah -->
+    <div class="card card-skp p-4 bg-white mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="section-label mb-0">2. Jurnal / Karya Ilmiah</div>
+            <button type="button" id="btnAddKarya" class="btn btn-outline-primary btn-sm">+ Tambah Jurnal</button>
+        </div>
+        {{ formset.management_form }}
+        <div class="table-responsive">
+            <table class="table align-middle mb-0" id="karyaTable">
+                <thead>
+                    <tr>
+                        <th style="width: 180px;">Jenis Karya</th>
+                        <th>Judul Artikel</th>
+                        <th>Identitas Jurnal</th>
+                        <th style="width: 210px;">Tautan (URL)</th>
+                        <th style="width: 65px;">Hapus</th>
+                    </tr>
+                </thead>
+                <tbody id="karyaTbody">
+                    {% for kf in formset %}
+                        <tr class="karya-row">
+                            <td>{{ kf.id }}{{ kf.jenis_karya }}</td>
+                            <td>{{ kf.judul }}</td>
+                            <td>{{ kf.identitas_karya }}</td>
+                            <td>{{ kf.tautan }}</td>
+                            <td class="text-center">{% if kf.instance.pk %}{{ kf.DELETE }}{% else %}<button type="button" class="btn btn-outline-danger btn-sm btn-remove-row">×</button>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if can_edit_admin_section %}
+    <!-- Card 3: Tanggal Dokumen (Khusus Admin) -->
+    <div class="card card-skp p-4 bg-white mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="section-label mb-0">3. Tanggal Dokumen (Khusus Admin)</div>
+            <div class="d-flex align-items-center gap-2">
+                <input type="date" id="syncAllDatesInput" class="form-control form-control-sm" style="width: 155px;">
+                <button type="button" id="btnSyncAllDates" class="btn btn-outline-primary btn-sm">Samakan Semua</button>
+            </div>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">BA Komite</label>
+                {{ form.tanggal_ba_komite }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Pakta Keabsahan</label>
+                {{ form.tanggal_pakta_keabsahan }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Pakta Validasi</label>
+                {{ form.tanggal_pakta_validasi }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">BA Senat</label>
+                {{ form.tanggal_ba_senat }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Surat Pengantar</label>
+                {{ form.tanggal_surat_pengantar }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Pernyataan Pimpinan</label>
+                {{ form.tanggal_pernyataan_pimpinan }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">BA Senat Fakultas</label>
+                {{ form.tanggal_ba_senat_fakultas }}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Card 4: Data Diri Dosen (Otomatis dari Profil, bisa dibuka untuk ubah) -->
+    <details class="card card-skp p-4 bg-white mb-3" open>
+        <summary class="d-flex justify-content-between align-items-center" style="cursor: pointer; list-style: none;">
+            <span class="section-label">{% if can_edit_admin_section %}4{% else %}3{% endif %}. Data Diri Dosen</span>
+            <span class="small text-muted">Otomatis dari profil · klik untuk tutup/buka</span>
+        </summary>
+        <div class="row g-3 mt-2">
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Nama Lengkap &amp; Gelar</label>
+                {{ form.nama_lengkap }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">NIDN</label>
+                {{ form.nidn }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">NUPTK</label>
+                {{ form.nuptk }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">NIP</label>
+                {{ form.nip }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Status Dosen</label>
+                {{ form.status_dosen_tetap }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Jenis Kelamin</label>
+                {{ form.jenis_kelamin }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Tempat Lahir</label>
+                {{ form.tempat_lahir }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Tanggal Lahir</label>
+                {{ form.tanggal_lahir }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Pangkat / Golongan</label>
+                {{ form.pangkat_golongan }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">TMT Pangkat</label>
+                {{ form.tmt_pangkat_golongan }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">TMT JAD</label>
+                {{ form.tmt_jabatan_fungsional }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Pendidikan Tertinggi</label>
+                {{ form.pendidikan_tertinggi }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Tahun Lulus</label>
+                {{ form.tahun_lulus_tertinggi }}
+            </div>
+        </div>
+    </details>
+
+    {% if can_edit_admin_section %}
+    <!-- Card 5: Nomor Surat & Lampiran (Khusus Admin) -->
+    <details class="card card-skp p-4 bg-white mb-4">
+        <summary class="d-flex justify-content-between align-items-center" style="cursor: pointer; list-style: none;">
+            <span class="section-label">5. Nomor Surat &amp; Berkas Pendukung (Khusus Admin)</span>
+            <span class="small text-primary">Buka ▾</span>
+        </summary>
+        <div class="row g-3 mt-2">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">No. BA Senat Fakultas</label>
+                {{ form.nomor_ba_senat_fakultas }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">No. BA Komite</label>
+                {{ form.nomor_ba_komite }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">No. BA Senat</label>
+                {{ form.nomor_ba_senat }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">No. Pakta Validasi</label>
+                {{ form.nomor_sper_validasi }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">No. Pernyataan Pimpinan</label>
+                {{ form.nomor_sper_pimpinan }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">No. Surat Pengantar</label>
+                {{ form.nomor_surat_pengantar }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Proporsi Penelitian</label>
+                {{ form.proporsi_penelitian }}
+            </div>
+            <div class="col-md-8">
+                <label class="form-label small fw-semibold mb-1">File Pendukung (Opsional)</label>
+                {{ form.berkas_pendukung }}
+            </div>
+        </div>
+    </details>
+    {% endif %}
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2-circle me-1"></i>Simpan Pengajuan</button>
+        <a href="{% if is_admin_ctx %}{% url 'admin_jad_panel_aa' %}{% else %}{% url 'jad_list' %}{% endif %}" class="btn btn-outline-secondary">Batal</a>
+    </div>
+</form>
+
+<template id="emptyKaryaTemplate">
+    <tr class="karya-row">
+        <td>{{ formset.empty_form.id }}{{ formset.empty_form.jenis_karya }}</td>
+        <td>{{ formset.empty_form.judul }}</td>
+        <td>{{ formset.empty_form.identitas_karya }}</td>
+        <td>{{ formset.empty_form.tautan }}</td>
+        <td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm btn-remove-row">×</button></td>
+    </tr>
+</template>
+
+<script>
+(function () {
+    const btnSync = document.getElementById('btnSyncAllDates');
+    const syncInput = document.getElementById('syncAllDatesInput');
+    if (btnSync && syncInput) {
+        btnSync.addEventListener('click', function () {
+            if (!syncInput.value) return;
+            document.querySelectorAll('.jad-doc-date').forEach(function (el) { el.value = syncInput.value; });
+        });
+    }
+    const jalurEl = document.getElementById('id_jalur');
+    const tujuanEl = document.getElementById('id_jabatan_tujuan');
+    if (jalurEl && tujuanEl) {
+        jalurEl.addEventListener('change', function () {
+            if (jalurEl.value === 'ASISTEN_AHLI') { tujuanEl.value = 'Asisten Ahli'; }
+            else if (tujuanEl.value === 'Asisten Ahli') { tujuanEl.value = 'Lektor'; }
+        });
+        tujuanEl.addEventListener('change', function () {
+            jalurEl.value = (tujuanEl.value === 'Asisten Ahli') ? 'ASISTEN_AHLI' : 'LEKTOR_KE_ATAS';
+        });
+    }
+    const btnAdd = document.getElementById('btnAddKarya');
+    const tbody = document.getElementById('karyaTbody');
+    const totalInput = document.getElementById('id_karya-TOTAL_FORMS');
+    const tpl = document.getElementById('emptyKaryaTemplate');
+    if (btnAdd && tbody && totalInput && tpl) {
+        btnAdd.addEventListener('click', function () {
+            const idx = parseInt(totalInput.value, 10);
+            tbody.insertAdjacentHTML('beforeend', tpl.innerHTML.replace(/__prefix__/g, String(idx)));
+            totalInput.value = String(idx + 1);
+        });
+        tbody.addEventListener('click', function (e) {
+            if (e.target.classList.contains('btn-remove-row')) {
+                const row = e.target.closest('tr');
+                if (row && tbody.querySelectorAll('tr').length > 1) row.remove();
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

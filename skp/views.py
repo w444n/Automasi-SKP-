@@ -20,6 +20,7 @@ from django.db import connection
 from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -32,10 +33,12 @@ from .forms import (
 )
 from .middleware import ADMIN_SESSION_COOKIE_NAME
 from .models import (
+    DokumenJAD,
     DokumenSKP,
     Dosen,
     KegiatanDosen,
     PejabatPenilaiSKP,
+    PengajuanJAD,
     PeriodeSKP,
 )
 
@@ -81,11 +84,28 @@ def _periode_milik_dosen(request, periode_id):
 
 def _get_dashboard_counts(dosen_id, periode_ids):
     """
-    Menghitung total kegiatan, jumlah per 4 kategori, dan total dokumen SKP
-    dalam 1 query SQL tunggal memakai daftar periode_ids yang sudah dimuat.
+    Menghitung total kegiatan SKP, jumlah per 4 kategori, total dokumen SKP,
+    serta total pengajuan & arsip dokumen JAD dalam 1 query SQL tunggal.
     """
+    peng_jad_table = connection.ops.quote_name(PengajuanJAD._meta.db_table)
+    dok_jad_table = connection.ops.quote_name(DokumenJAD._meta.db_table)
+
     if not periode_ids:
-        return 0, {kode: 0 for kode, _ in KegiatanDosen.KATEGORI_CHOICES}, 0
+        sql = (
+            f"SELECT "
+            f"(SELECT COUNT(*) FROM {peng_jad_table} WHERE dosen_id = %s), "
+            f"(SELECT COUNT(*) FROM {dok_jad_table} WHERE dosen_id = %s)"
+        )
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [dosen_id, dosen_id])
+            j_peng_jad, j_dok_jad = cursor.fetchone()
+        return (
+            0,
+            {kode: 0 for kode, _ in KegiatanDosen.KATEGORI_CHOICES},
+            0,
+            int(j_peng_jad or 0),
+            int(j_dok_jad or 0),
+        )
 
     keg_table = connection.ops.quote_name(KegiatanDosen._meta.db_table)
     dok_table = connection.ops.quote_name(DokumenSKP._meta.db_table)
@@ -98,14 +118,16 @@ def _get_dashboard_counts(dosen_id, periode_ids):
         f"COALESCE(SUM(CASE WHEN kategori = 'PENELITIAN' THEN 1 ELSE 0 END), 0), "
         f"COALESCE(SUM(CASE WHEN kategori = 'PENGABDIAN' THEN 1 ELSE 0 END), 0), "
         f"COALESCE(SUM(CASE WHEN kategori = 'PENUNJANG' THEN 1 ELSE 0 END), 0), "
-        f"(SELECT COUNT(*) FROM {dok_table} WHERE dosen_id = %s AND periode_id IN ({placeholders})) "
+        f"(SELECT COUNT(*) FROM {dok_table} WHERE dosen_id = %s AND periode_id IN ({placeholders})), "
+        f"(SELECT COUNT(*) FROM {peng_jad_table} WHERE dosen_id = %s), "
+        f"(SELECT COUNT(*) FROM {dok_jad_table} WHERE dosen_id = %s) "
         f"FROM {keg_table} "
         f"WHERE dosen_id = %s AND periode_id IN ({placeholders})"
     )
-    params = [dosen_id, *periode_ids, dosen_id, *periode_ids]
+    params = [dosen_id, *periode_ids, dosen_id, dosen_id, dosen_id, *periode_ids]
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
-        total, j_ajar, j_teliti, j_abdi, j_tunjang, j_dok = cursor.fetchone()
+        total, j_ajar, j_teliti, j_abdi, j_tunjang, j_dok, j_peng_jad, j_dok_jad = cursor.fetchone()
 
     per_kategori = {
         'PENGAJARAN': int(j_ajar or 0),
@@ -113,7 +135,13 @@ def _get_dashboard_counts(dosen_id, periode_ids):
         'PENGABDIAN': int(j_abdi or 0),
         'PENUNJANG': int(j_tunjang or 0),
     }
-    return int(total or 0), per_kategori, int(j_dok or 0)
+    return (
+        int(total or 0),
+        per_kategori,
+        int(j_dok or 0),
+        int(j_peng_jad or 0),
+        int(j_dok_jad or 0),
+    )
 
 
 def _login_admin_session(request, user, response):
@@ -146,7 +174,8 @@ def _login_admin_session(request, user, response):
 
 def login_dosen(request):
     next_url = request.POST.get('next') or request.GET.get('next') or ''
-    if request.method == 'GET' and request.user.is_authenticated:
+    just_logged_out = request.GET.get('logged_out') == '1'
+    if request.method == 'GET' and request.user.is_authenticated and not just_logged_out:
         dosen = getattr(request.user, 'data_dosen', None)
         if dosen and dosen.aktif:
             return redirect('ganti_password' if dosen.wajib_ganti_password else 'dashboard')
@@ -270,7 +299,13 @@ def dashboard(request):
         .order_by('-tahun', 'tanggal_mulai')
     )
     periode_ids = [periode.id for periode in periode_list]
-    jumlah_kegiatan, per_kategori, jumlah_dokumen = _get_dashboard_counts(dosen.id, periode_ids)
+    (
+        jumlah_kegiatan,
+        per_kategori,
+        jumlah_dokumen,
+        jumlah_pengajuan_jad,
+        jumlah_dokumen_jad,
+    ) = _get_dashboard_counts(dosen.id, periode_ids)
 
     ringkasan = [
         {
@@ -281,8 +316,15 @@ def dashboard(request):
         for kode, nama in KegiatanDosen.KATEGORI_CHOICES
     ]
 
+    info_jad = dosen.info_kenaikan_jad
+
     context = {
         'dosen': dosen,
+        'info_jad': info_jad,
+        'allowed_jad_ranks': dosen.jenjang_tujuan_tersedia,
+        'jumlah_pengajuan_jad': jumlah_pengajuan_jad,
+        'jumlah_dokumen_jad': jumlah_dokumen_jad,
+        'is_penilai_aa': bool(dosen.is_tim_penilai_aa or request.user.is_staff or request.user.is_superuser),
         'periode_list': periode_list,
         'ringkasan': ringkasan,
         'jumlah_kegiatan': jumlah_kegiatan,
@@ -301,8 +343,22 @@ def profil_dosen(request):
     if redirect_response:
         return redirect_response
 
+    if request.method == 'POST' and request.POST.get('hapus_foto') == '1':
+        if dosen.foto_profil:
+            old_name = dosen.foto_profil.name
+            storage = dosen.foto_profil.storage
+            dosen.foto_profil = None
+            dosen.save(update_fields=['foto_profil'])
+            if old_name:
+                try:
+                    storage.delete(old_name)
+                except Exception:
+                    pass
+            messages.success(request, 'Foto profil berhasil dihapus.')
+        return redirect('profil_dosen')
+
     old_tmt = dosen.tmt
-    form = ProfilDosenForm(request.POST or None, instance=dosen)
+    form = ProfilDosenForm(request.POST or None, request.FILES or None, instance=dosen)
     if request.method == 'POST' and form.is_valid():
         dosen = form.save()
         if dosen.tmt and dosen.tmt != old_tmt:
@@ -311,6 +367,39 @@ def profil_dosen(request):
         return redirect('profil_dosen')
 
     return render(request, 'skp/profil.html', {'form': form, 'dosen': dosen})
+
+
+@login_required(login_url='login')
+def foto_profil_dosen(request, dosen_id):
+    dosen_aktif = getattr(request.user, 'data_dosen', None)
+    boleh_lihat = (
+        request.user.is_staff
+        or request.user.is_superuser
+        or (dosen_aktif is not None and (dosen_aktif.id == dosen_id or dosen_aktif.is_tim_penilai_aa))
+    )
+    if not boleh_lihat:
+        raise Http404('Foto profil tidak ditemukan.')
+
+    target = get_object_or_404(Dosen.objects.only('id', 'foto_profil'), pk=dosen_id)
+    if not target.foto_profil:
+        raise Http404('Foto profil tidak tersedia.')
+
+    try:
+        file_handle = target.foto_profil.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404('File foto profil tidak ditemukan di penyimpanan.')
+
+    fname = (target.foto_profil.name or '').lower()
+    if fname.endswith('.png'):
+        ctype = 'image/png'
+    elif fname.endswith('.webp'):
+        ctype = 'image/webp'
+    else:
+        ctype = 'image/jpeg'
+
+    response = FileResponse(file_handle, content_type=ctype)
+    response['Cache-Control'] = 'private, max-age=300'
+    return response
 
 
 @login_required(login_url='login')
@@ -367,6 +456,7 @@ def daftar_kegiatan(request, periode_id, kategori):
             'judul_jurnal',
             'indeks_jurnal',
             'tautan_bukti',
+            'kategori_pelaksanaan',
             'tahun_kegiatan',
             'nomor_sk',
             'profesi_peran',
@@ -418,6 +508,7 @@ def daftar_kegiatan(request, periode_id, kategori):
             'periode_dibuka': periode_dibuka,
             'kategori': kategori_upper,
             'kategori_nama': kategori_valid[kategori_upper],
+            'kategori_tree': KegiatanDosen.get_kategori_pelaksanaan_tree(kategori_upper),
             'items': items,
             'form': form,
         },
@@ -477,6 +568,7 @@ def edit_kegiatan(request, kegiatan_id):
             'dosen': dosen,
             'form': form,
             'item': item,
+            'kategori_tree': KegiatanDosen.get_kategori_pelaksanaan_tree(item.kategori),
         },
     )
 
@@ -528,6 +620,7 @@ def rekap_skp(request, periode_id):
             'judul_jurnal',
             'indeks_jurnal',
             'tautan_bukti',
+            'kategori_pelaksanaan',
             'tahun_kegiatan',
             'nomor_sk',
             'profesi_peran',
@@ -635,12 +728,33 @@ def riwayat_dokumen(request):
         )
         .order_by('-dibuat_pada')
     )
+    from .jad_docx_generator import AA_DOC_CODES
+    from .jad_views import is_user_tim_penilai_aa
+
+    dokumen_jad_qs = DokumenJAD.objects.filter(dosen=dosen)
+    if not is_user_tim_penilai_aa(request.user):
+        dokumen_jad_qs = dokumen_jad_qs.exclude(jenis_dokumen__in=AA_DOC_CODES)
+    dokumen_jad_list = (
+        dokumen_jad_qs
+        .select_related('pengajuan')
+        .only(
+            'id',
+            'jenis_dokumen',
+            'nama_file',
+            'dibuat_pada',
+            'pengajuan__id',
+            'pengajuan__jabatan_tujuan',
+            'pengajuan__jalur',
+        )
+        .order_by('-dibuat_pada')
+    )
     return render(
         request,
         'skp/riwayat.html',
         {
             'dosen': dosen,
             'dokumen_list': dokumen_list,
+            'dokumen_jad_list': dokumen_jad_list,
         },
     )
 
@@ -710,7 +824,6 @@ def favicon_ico(request):
     return _serve_cached_asset('favicon.ico', 'image/x-icon')
 
 
-@login_required(login_url='login')
 @require_POST
 def logout_dosen(request):
     logout(request)

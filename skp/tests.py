@@ -1,4 +1,5 @@
 import shutil
+import io
 import tempfile
 from datetime import date
 from io import BytesIO
@@ -451,8 +452,8 @@ class SKPIntegrationTestCase(TestCase):
         self.assertFalse(KegiatanDosen.objects.filter(pk=keg_penunjang.id).exists())
 
     def test_tema_maroon_frontend_dan_admin_terpasang(self):
-        judul = 'Sasaran Kinerja Pegawai (SKP) Dosen Universitas Nusa Putra'
-        judul_admin = 'SKP Dosen Universitas Nusa Putra (Admin)'
+        judul = 'Jabatan Akademik Dosen Universitas Nusa Putra'
+        judul_admin = 'Jabatan Akademik Dosen Universitas Nusa Putra (Admin)'
         resp_login = self.client.get(reverse('login'))
         self.assertEqual(resp_login.status_code, 200)
         self.assertContains(resp_login, '#7E1A4C')
@@ -592,7 +593,8 @@ class SKPIntegrationTestCase(TestCase):
         self.assertNotContains(resp_admin_index, 'Selamat datang,')
         self.assertContains(resp_admin_index, 'card-skp')
         self.assertContains(resp_admin_index, 'stat-value')
-        self.assertContains(resp_admin_index, 'Daftar Pengelolaan Data SKP')
+        self.assertContains(resp_admin_index, 'Modul Jabatan Akademik Dosen (JAD)')
+        self.assertContains(resp_admin_index, 'Data Master Dosen &amp; Modul SKP')
         self.assertContains(resp_admin_index, 'Aktivitas Terbaru')
         self.assertContains(resp_admin_index, 'navbar-skp')
         self.assertContains(resp_admin_index, '#7E1A4C')
@@ -828,5 +830,936 @@ class SKPIntegrationTestCase(TestCase):
         self.assertNotContains(resp_dash_after, 'Periode Dibuka 2025')
         self.assertContains(resp_dash_after, 'Periode Ditutup 2026')
         self.assertEqual(PeriodeSKP.objects.filter(dosen=self.dosen_b, tahun=2025).count(), 0)
+
+
+class JADEcosystemTests(TestCase):
+    """Pengujian lengkap modul JAD Lektor ke atas, Ekosistem Asisten Ahli (4 akun), & Visualisasi Pie Chart."""
+
+    def setUp(self):
+        self._media_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._media_dir.cleanup)
+        storage_override = override_settings(
+            MEDIA_ROOT=self._media_dir.name,
+            STORAGES={
+                'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+                'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+            },
+        )
+        storage_override.enable()
+        self.addCleanup(storage_override.disable)
+
+        self.user_dosen = User.objects.create_user(username='0405029503', password='PasswordAman99!')
+        self.dosen_lektor = Dosen.objects.create(
+            nama_lengkap='Firman Mutaqin, S.Ds., M.Ds',
+            nidn='0405029503',
+            nuptk='0537773674130242',
+            homebase_prodi='Desain Komunikasi Visual',
+            fakultas='Teknik Komputer dan Desain',
+            pangkat_golongan='Penata Muda Tk. I, III/b',
+            jabatan_fungsional='Asisten Ahli',
+            tmt=date(2020, 1, 1),  # TMT SKP
+            tmt_jabatan_fungsional=date(2023, 1, 1),  # TMT JAD (sudah > 2 tahun)
+            pendidikan_tertinggi='Magister (S2)',
+            tempat_lahir='Bandung',
+            tanggal_lahir=date(1995, 2, 5),
+            bidang_ilmu='Desain Produk dan Material',
+            user=self.user_dosen,
+            wajib_ganti_password=False,
+        )
+
+        self.user_tp = User.objects.create_user(username='5748762663231082', password='PasswordAman99!')
+        self.dosen_tp = Dosen.objects.create(
+            nama_lengkap='Irni Resmi Apriyanti, S.Ds., M.Ds',
+            nuptk='5748762663231082',
+            jenis_kelamin='Perempuan',
+            tempat_lahir='Bandung',
+            tanggal_lahir=date(1984, 4, 16),
+            pendidikan_tertinggi='S-2 Desain',
+            tahun_lulus_tertinggi='2012',
+            homebase_prodi='Desain Komunikasi Visual',
+            fakultas='Teknik, Komputer, dan Desain',
+            jabatan_fungsional='Tenaga Pengajar',
+            tmt_jabatan_fungsional=None,
+            user=self.user_tp,
+            wajib_ganti_password=False,
+        )
+
+        # Akun Tim Penilai AA non-admin (mis. Dede Sukmawan)
+        self.user_penilai = User.objects.create_user(username='0405119501', password='PasswordAman99!')
+        self.dosen_penilai = Dosen.objects.create(
+            nama_lengkap='Dede Sukmawan, S.Kom., M.Kom',
+            nidn='0405119501',
+            jabatan_fungsional='Lektor',
+            tmt_jabatan_fungsional=date(2025, 12, 1),
+            is_tim_penilai_aa=True,
+            user=self.user_penilai,
+            wajib_ganti_password=False,
+        )
+
+        self.admin_user = User.objects.create_superuser(
+            username='admin_jad',
+            email='admin_jad@nusaputra.ac.id',
+            password='AdminPassword#2026',
+        )
+
+    def test_aturan_pengingat_2_tahun_dan_pemisahan_tmt_skp(self):
+        info = self.dosen_lektor.info_kenaikan_jad
+        self.assertEqual(info['status_kode'], 'MEMENUHI')
+        self.assertEqual(info['jabatan_berikutnya'], 'Lektor')
+        self.assertEqual(info['target_tanggal'], date(2025, 1, 1))
+        # Pastikan TMT SKP tetap terpisah
+        self.assertEqual(self.dosen_lektor.tmt, date(2020, 1, 1))
+        self.assertEqual(self.dosen_lektor.tmt_jabatan_fungsional, date(2023, 1, 1))
+
+        info_tp = self.dosen_tp.info_kenaikan_jad
+        self.assertEqual(info_tp['status_kode'], 'BELUM_ADA_TMT')
+        self.assertEqual(info_tp['jabatan_saat_ini'], 'Tenaga Pengajar')
+        self.assertEqual(info_tp['jabatan_berikutnya'], 'Asisten Ahli')
+
+    def test_generate_6_dokumen_word_lektor_ke_atas_dan_zip(self):
+        from skp.jad_docx_generator import LEKTOR_DOC_CODES
+        from skp.models import DokumenJAD, KaryaIlmiahJAD, PengajuanJAD
+
+        pengajuan = PengajuanJAD.objects.create(
+            dosen=self.dosen_lektor,
+            jalur='LEKTOR_KE_ATAS',
+            jabatan_asal='Asisten Ahli',
+            jabatan_tujuan='Lektor',
+            bidang_ilmu='Desain Produk dan Material',
+            fakultas='Teknik Komputer dan Desain',
+            prodi='Desain Komunikasi Visual',
+            tanggal_ba_komite=date(2026, 11, 24),
+            tanggal_pakta_keabsahan=date(2026, 11, 24),
+            tanggal_pakta_validasi=date(2026, 11, 24),
+            tanggal_ba_senat=date(2026, 11, 24),
+            tanggal_surat_pengantar=date(2026, 11, 24),
+            tanggal_pernyataan_pimpinan=date(2026, 11, 24),
+        )
+        KaryaIlmiahJAD.objects.create(
+            pengajuan=pengajuan,
+            jenis_karya='Jurnal Nasional Sinta 4',
+            judul='Perancangan UI/UX VIREKA AI Sebagai Media Pendamping Persiapan Pendaftaran Kekayaan Intelektual',
+            identitas_karya='Journal of Language, Literature, and Arts, 6(10), 19 November 2026',
+            tautan='https://citeus.um.ac.id/jolla/vol6/iss10/8/',
+        )
+
+        self.client.force_login(self.user_dosen)
+        for code in LEKTOR_DOC_CODES:
+            resp = self.client.post(reverse('jad_generate_doc', args=[pengajuan.id, code]))
+            self.assertEqual(resp.status_code, 200, f'Gagal generate {code}')
+            doc = Document(io.BytesIO(resp.content))
+            full_text = '\n'.join(p.text for p in doc.paragraphs)
+            for t in doc.tables:
+                for row in t.rows:
+                    for c in row.cells:
+                        full_text += '\n' + c.text
+            self.assertIn('Firman Mutaqin', full_text)
+            if code == 'BA_SENAT':
+                self.assertIn('Selasa Dua Puluh Empat November 2026', full_text)
+                self.assertIn('Prof. Dr. Ir. H. Koesmawan', full_text)
+            if code == 'BA_KOMITE':
+                self.assertIn('Muhamad Muslih', full_text)
+
+        self.assertEqual(DokumenJAD.objects.filter(pengajuan=pengajuan).count(), 6)
+
+        resp_zip = self.client.post(reverse('jad_generate_bundle', args=[pengajuan.id, 'lektor']))
+        self.assertEqual(resp_zip.status_code, 200)
+        self.assertEqual(resp_zip['Content-Type'], 'application/zip')
+
+    def test_ekosistem_asisten_ahli_4_akun_dan_4_dokumen_word(self):
+        from decimal import Decimal
+        from skp.jad_docx_generator import AA_DOC_CODES
+        from skp.models import ItemKonversiKinerjaAA, ItemPAKPrestasiAA, PengajuanJAD
+
+        pengajuan = PengajuanJAD.objects.create(
+            dosen=self.dosen_tp,
+            jalur='ASISTEN_AHLI',
+            jabatan_asal='Tenaga Pengajar',
+            jabatan_tujuan='Asisten Ahli',
+            bidang_ilmu='Studi Visual',
+            fakultas='Teknik, Komputer, dan Desain',
+            prodi='Desain Komunikasi Visual',
+            status='DRAFT',
+        )
+
+        # Dosen mengajukan AA
+        self.client.force_login(self.user_tp)
+        resp_sub = self.client.post(reverse('jad_submit_aa', args=[pengajuan.id]))
+        self.assertRedirects(resp_sub, reverse('jad_detail', args=[pengajuan.id]))
+        pengajuan.refresh_from_db()
+        self.assertEqual(pengajuan.status, 'DIAJUKAN')
+
+        # Dosen biasa tidak boleh buka panel AA atau visualisasi
+        self.assertRedirects(self.client.get(reverse('jad_panel_aa')), reverse('jad_list'))
+        self.assertRedirects(self.client.get(reverse('jad_visualisasi')), reverse('dashboard'))
+
+        # Tim Penilai AA (salah satu dari 4 akun) mengakses panel & menilai hingga SK Terbit
+        self.client.force_login(self.user_penilai)
+        self.assertEqual(self.client.get(reverse('jad_panel_aa')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('jad_visualisasi')).status_code, 200)
+
+        resp_nilai = self.client.post(
+            reverse('jad_nilai_aa', args=[pengajuan.id]),
+            {
+                'status': 'SK_TERBIT',
+                'catatan_penilai': 'Disetujui penuh dan diterbitkan SK Asisten Ahli.',
+                'masa_kerja_jabatan': '0 Bulan 0 Tahun',
+                'periode_konversi': '01 Januari 2025 s.d. 01 Desember 2025',
+                'masa_penilaian_ak': '02 September 2024 s/d 31 Mei 2026',
+                'proporsi_penelitian_aa': '20.83%',
+                'kesimpulan_pak_prestasi': 'Memenuhi proporsi AK Penelitian',
+                'ak_pendidikan_formal': '150.00',
+                'ak_minimal_jenjang': '150.00',
+                'nomor_konversi_ak': '',
+                'nomor_pak_kumulatif': '002/PAK-JAD/NPU/VI/2026',
+                'nomor_sk_rektor': '',
+                'nomor_ba_senat': '016/BA-SENAT/NPU/VI/2026',
+                'tanggal_pak_prestasi': '2026-06-07',
+                'tanggal_konversi_ak': '2026-06-07',
+                'tanggal_akumulasi_ak': '2026-06-20',
+                'tanggal_sk_rektor': '2026-06-07',
+                'tanggal_ba_senat': '2026-06-02',
+                'tmt_sk_aa': '2026-07-01',
+                'sinkron_profil_sk': 'on',
+                'pak-TOTAL_FORMS': '1',
+                'pak-INITIAL_FORMS': '0',
+                'pak-MIN_NUM_FORMS': '0',
+                'pak-MAX_NUM_FORMS': '1000',
+                'pak-0-tahun': '2025',
+                'pak-0-batasan_ak': '27.50',
+                'pak-0-ak_prestasi': '31.25',
+                'pak-0-keterangan': 'Sesuai dalam Batasan AK',
+                'konv-TOTAL_FORMS': '1',
+                'konv-INITIAL_FORMS': '0',
+                'konv-MIN_NUM_FORMS': '0',
+                'konv-MAX_NUM_FORMS': '1000',
+                'konv-0-predikat': 'Baik Sekali',
+                'konv-0-prosentase': '150%',
+                'konv-0-koefisien': '12.50',
+                'konv-0-angka_kredit': '31.25',
+            },
+        )
+        self.assertRedirects(resp_nilai, reverse('jad_nilai_aa', args=[pengajuan.id]))
+
+        pengajuan.refresh_from_db()
+        self.dosen_tp.refresh_from_db()
+        self.assertEqual(pengajuan.status, 'SK_TERBIT')
+        self.assertEqual(pengajuan.total_ak_prestasi, Decimal('31.25'))
+        self.assertEqual(pengajuan.total_ak_konversi, Decimal('31.25'))
+        self.assertEqual(pengajuan.total_ak_kumulatif, Decimal('212.50'))
+        self.assertEqual(pengajuan.kelebihan_ak, Decimal('62.50'))
+        # Profil dosen otomatis naik ke Asisten Ahli & TMT JAD terisi!
+        self.assertEqual(self.dosen_tp.jabatan_fungsional, 'Asisten Ahli')
+        self.assertEqual(self.dosen_tp.tmt_jabatan_fungsional, date(2026, 7, 1))
+
+        # Tim Penilai AA (salah satu dari 4 akun khusus) BOLEH mengakses & mengunduh 4 dokumen penilaian & SK AA
+        r_det_penilai = self.client.get(reverse('jad_detail', args=[pengajuan.id]))
+        self.assertEqual(r_det_penilai.status_code, 200)
+        self.assertContains(r_det_penilai, 'Dokumen Penetapan &amp; SK Asisten Ahli')
+
+        for code in AA_DOC_CODES:
+            r_doc = self.client.post(reverse('jad_generate_doc', args=[pengajuan.id, code]))
+            self.assertEqual(r_doc.status_code, 200, f'Gagal generate {code}')
+            doc = Document(io.BytesIO(r_doc.content))
+            full_text = '\n'.join(p.text for p in doc.paragraphs)
+            for t in doc.tables:
+                for row in t.rows:
+                    for c in row.cells:
+                        full_text += '\n' + c.text
+            self.assertIn('Irni Resmi Apriyanti', full_text)
+            if code == 'AA_AKUMULASI_AK':
+                self.assertIn('JABATAN FUNGSIONAL ASISTEN AHLI', full_text)
+                self.assertIn('212.50', full_text)
+            if code == 'AA_SK_REKTOR':
+                self.assertIn('Saudari Irni Resmi Apriyanti', full_text)
+                self.assertIn('01 Juli 2026', full_text)
+
+        # Akun Admin (bagian dari 4 akun khusus) juga dapat mengakses & mengunduh 4 dokumen penilaian & SK AA
+        self.client.post(
+            '/admin/login/',
+            {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'},
+        )
+        r_det_admin = self.client.get(reverse('admin_jad_detail', args=[pengajuan.id]))
+        self.assertEqual(r_det_admin.status_code, 200)
+        self.assertContains(r_det_admin, 'Dokumen Penetapan &amp; SK Asisten Ahli')
+        r_bundle_admin = self.client.post(reverse('admin_jad_generate_bundle', args=[pengajuan.id, 'aa']))
+        self.assertEqual(r_bundle_admin.status_code, 200)
+        self.assertEqual(r_bundle_admin['Content-Type'], 'application/zip')
+
+        # Dosen pengusul (di luar 4 akun khusus) TIDAK boleh akses/unduh 4 dokumen penilaian & SK AA, bahkan setelah SK_TERBIT
+        from skp.models import DokumenJAD
+        dok_sk = DokumenJAD.objects.filter(pengajuan=pengajuan, jenis_dokumen='AA_SK_REKTOR').first()
+        self.assertIsNotNone(dok_sk)
+        self.client.force_login(self.user_tp)
+        r_det_tp = self.client.get(reverse('jad_detail', args=[pengajuan.id]))
+        self.assertEqual(r_det_tp.status_code, 200)
+        self.assertNotContains(r_det_tp, 'Dokumen Penetapan &amp; SK Asisten Ahli')
+        self.assertRedirects(
+            self.client.post(reverse('jad_generate_doc', args=[pengajuan.id, 'AA_SK_REKTOR'])),
+            reverse('jad_detail', args=[pengajuan.id]),
+        )
+        self.assertRedirects(
+            self.client.post(reverse('jad_generate_bundle', args=[pengajuan.id, 'aa'])),
+            reverse('jad_detail', args=[pengajuan.id]),
+        )
+        self.assertEqual(self.client.get(reverse('jad_unduh_arsip', args=[dok_sk.id])).status_code, 404)
+        r_riwayat = self.client.get(reverse('riwayat_dokumen'))
+        self.assertEqual(r_riwayat.status_code, 200)
+        self.assertNotContains(r_riwayat, 'SK Rektor Pengangkatan Pertama Asisten Ahli')
+
+    def test_admin_visualisasi_pie_chart_dan_panel_aa_terpisah_sesi(self):
+        self.client.post(
+            '/admin/login/',
+            {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'},
+        )
+        r_vis = self.client.get(reverse('admin_jad_visualisasi'))
+        self.assertEqual(r_vis.status_code, 200)
+        self.assertContains(r_vis, 'jadPieChart')
+        self.assertContains(r_vis, 'Asisten Ahli')
+        self.assertContains(r_vis, 'Tenaga Pengajar')
+
+        r_panel = self.client.get(reverse('admin_jad_panel_aa'))
+        self.assertEqual(r_panel.status_code, 200)
+        self.assertContains(r_panel, 'Panel Validator')
+        for rank in ('Asisten Ahli', 'Lektor', 'Lektor Kepala', 'Profesor/Guru Besar'):
+            self.assertContains(r_panel, rank)
+
+        # Halaman Pengajuan JAD dosen menampilkan seluruh 4 jenjang (Asisten Ahli hingga Profesor/Guru Besar)
+        self.client.force_login(self.user_dosen)
+        r_list = self.client.get(reverse('jad_list'))
+        self.assertEqual(r_list.status_code, 200)
+        for rank in ('Asisten Ahli', 'Lektor', 'Lektor Kepala', 'Profesor/Guru Besar'):
+            self.assertContains(r_list, rank)
+
+        r_gb = self.client.get(reverse('jad_create') + '?jalur=LEKTOR_KE_ATAS&tujuan=Profesor%2FGuru+Besar')
+        self.assertEqual(r_gb.status_code, 200)
+        self.assertEqual(r_gb.context['form'].fields['jabatan_tujuan'].initial, 'Profesor/Guru Besar')
+        self.assertEqual(r_gb.context['form'].fields['jalur'].initial, 'LEKTOR_KE_ATAS')
+
+    def test_keamanan_logout_no_cache_dan_wajib_login_ulang(self):
+        # 1. Login dosen & cek header anti-cache + bfcache guard
+        self.client.force_login(self.user_dosen)
+        r_dash = self.client.get(reverse('dashboard'))
+        self.assertEqual(r_dash.status_code, 200)
+        self.assertIn('no-store', r_dash['Cache-Control'])
+        self.assertEqual(r_dash['Pragma'], 'no-cache')
+        self.assertEqual(r_dash['Expires'], '0')
+        self.assertContains(r_dash, 'back_forward')
+
+        # 2. Logout dosen -> wajib login ulang saat akses dashboard atau JAD
+        r_out = self.client.post(reverse('logout'))
+        self.assertRedirects(r_out, reverse('login'))
+        self.assertEqual(self.client.get(reverse('dashboard')).status_code, 302)
+        self.assertEqual(self.client.get(reverse('jad_list')).status_code, 302)
+
+        # 3. Login dosen + login admin bersamaan; saat admin logout, mendarat di login (tidak mental ke dashboard dosen)
+        self.client.force_login(self.user_dosen)
+        self.client.post(
+            '/admin/login/',
+            {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'},
+        )
+        r_admin = self.client.get('/admin/')
+        self.assertEqual(r_admin.status_code, 200)
+        self.assertIn('no-store', r_admin['Cache-Control'])
+
+        r_admin_out = self.client.post(
+            reverse('admin:logout'),
+            {'next': f"{reverse('login')}?logged_out=1"},
+        )
+        self.assertEqual(r_admin_out.status_code, 302)
+        r_login_after = self.client.get(r_admin_out['Location'])
+        self.assertEqual(r_login_after.status_code, 200)
+        self.assertContains(r_login_after, 'Portal Login Dosen')
+
+        # Akses /admin/ dan /admin/jad/ setelah admin logout wajib login ulang
+        self.assertEqual(self.client.get('/admin/').status_code, 302)
+        self.assertEqual(self.client.get(reverse('admin_jad_panel_aa')).status_code, 302)
+
+        # 4. Aset statis publik tetap immutable (tidak tertimpa no-store)
+        r_fav = self.client.get('/favicon.ico')
+        self.assertEqual(r_fav.status_code, 200)
+        self.assertIn('immutable', r_fav['Cache-Control'])
+
+    def test_jenjang_aktif_sesuai_jad_terakhir_dosen_opsi_a(self):
+        # Cek semua 5 jenjang baku & normalisasi Profesor / Guru Besar -> Profesor/Guru Besar (Opsi A)
+        expected_map = {
+            'Tenaga Pengajar': ['Asisten Ahli', 'Lektor', 'Lektor Kepala', 'Profesor/Guru Besar'],
+            'Asisten Ahli': ['Lektor', 'Lektor Kepala', 'Profesor/Guru Besar'],
+            'Lektor': ['Lektor Kepala', 'Profesor/Guru Besar'],
+            'Lektor Kepala': ['Profesor/Guru Besar'],
+            'Guru Besar': [],
+            'Profesor': [],
+            'Profesor/Guru Besar': [],
+        }
+        for current_rank, expected_active in expected_map.items():
+            self.dosen_lektor.jabatan_fungsional = current_rank
+            self.assertEqual(self.dosen_lektor.jenjang_tujuan_tersedia, expected_active)
+        self.assertEqual(Dosen.normalisasi_jabatan('Guru Besar'), 'Profesor/Guru Besar')
+        self.assertEqual(Dosen.normalisasi_jabatan('Profesor'), 'Profesor/Guru Besar')
+
+        # Uji kasus Dosen Lektor Kepala -> hanya Profesor/Guru Besar yang aktif
+        self.dosen_lektor.jabatan_fungsional = 'Lektor Kepala'
+        self.dosen_lektor.save(update_fields=['jabatan_fungsional'])
+        self.client.force_login(self.user_dosen)
+
+        r_list = self.client.get(reverse('jad_list'))
+        self.assertEqual(r_list.status_code, 200)
+        cards = {c['nama']: c['aktif'] for c in r_list.context['jenjang_cards']}
+        self.assertEqual(cards, {
+            'Asisten Ahli': False,
+            'Lektor': False,
+            'Lektor Kepala': False,
+            'Profesor/Guru Besar': True,
+        })
+
+        # Akses URL langsung ke jenjang yang sudah dilalui (mis. Lektor atau Asisten Ahli) ditolak & redirect ke jad_list
+        self.assertRedirects(
+            self.client.get(reverse('jad_create') + '?jalur=LEKTOR_KE_ATAS&tujuan=Lektor'),
+            reverse('jad_list'),
+        )
+        self.assertRedirects(
+            self.client.get(reverse('jad_create') + '?jalur=ASISTEN_AHLI&tujuan=Asisten+Ahli'),
+            reverse('jad_list'),
+        )
+
+        # Akses ke Profesor/Guru Besar diizinkan & pilihan dropdown form hanya berisi Profesor/Guru Besar
+        r_gb = self.client.get(reverse('jad_create') + '?jalur=LEKTOR_KE_ATAS&tujuan=Profesor%2FGuru+Besar')
+        self.assertEqual(r_gb.status_code, 200)
+        choices = [c[0] for c in r_gb.context['form'].fields['jabatan_tujuan'].choices]
+        self.assertEqual(choices, ['Profesor/Guru Besar'])
+
+        # Uji POST paksa ke jenjang lebih rendah ('Lektor') ditolak validasi form
+        r_post_bad = self.client.post(
+            reverse('jad_create'),
+            {
+                'jalur': 'LEKTOR_KE_ATAS',
+                'jabatan_asal': 'Lektor Kepala',
+                'jabatan_tujuan': 'Lektor',
+                'bidang_ilmu': 'Desain',
+                'nama_lengkap': self.dosen_lektor.nama_lengkap,
+                'karya-TOTAL_FORMS': '1',
+                'karya-INITIAL_FORMS': '0',
+                'karya-MIN_NUM_FORMS': '0',
+                'karya-MAX_NUM_FORMS': '1000',
+            },
+        )
+        self.assertEqual(r_post_bad.status_code, 200)
+        self.assertTrue(r_post_bad.context['form'].errors)
+
+        # Uji Dosen Profesor/Guru Besar -> tidak bisa buat pengajuan baru (redirect ke jad_list)
+        self.dosen_lektor.jabatan_fungsional = 'Profesor/Guru Besar'
+        self.dosen_lektor.save(update_fields=['jabatan_fungsional'])
+        self.assertRedirects(self.client.get(reverse('jad_create')), reverse('jad_list'))
+
+    def test_status_5_tahap_dan_upload_sk_aa_pdf_admin_untuk_user(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from skp.models import PengajuanJAD
+
+        # 1. Pastikan pilihan status persis 5 tahap berurutan
+        self.assertEqual(
+            PengajuanJAD.STATUS_CHOICES,
+            [
+                ('DRAFT', 'Draft'),
+                ('DIAJUKAN', 'Diajukan'),
+                ('REVISI', 'Revisi'),
+                ('DISETUJUI', 'Disetujui'),
+                ('SK_TERBIT', 'SK Terbit'),
+            ],
+        )
+
+        pengajuan = PengajuanJAD.objects.create(
+            dosen=self.dosen_tp,
+            jalur='ASISTEN_AHLI',
+            jabatan_asal='Tenaga Pengajar',
+            jabatan_tujuan='Asisten Ahli',
+            bidang_ilmu='Studi Visual',
+            status='DIAJUKAN',
+        )
+
+        # 2. Penilai non-admin TIDAK melihat kolom upload SK AA PDF
+        self.client.force_login(self.user_penilai)
+        r_nilai_penilai = self.client.get(reverse('jad_nilai_aa', args=[pengajuan.id]))
+        self.assertEqual(r_nilai_penilai.status_code, 200)
+        self.assertNotContains(r_nilai_penilai, 'name="file_sk_aa_pdf"')
+
+        # 3. Admin melihat kolom upload SK AA PDF & validasi format (.pdf) + ukuran (maks 10 MB) bekerja
+        self.client.post(
+            '/admin/login/',
+            {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'},
+        )
+        r_nilai_admin = self.client.get(reverse('admin_jad_nilai_aa', args=[pengajuan.id]))
+        self.assertEqual(r_nilai_admin.status_code, 200)
+        self.assertContains(r_nilai_admin, 'name="file_sk_aa_pdf"')
+
+        base_payload = {
+            'status': 'DISETUJUI',
+            'catatan_penilai': 'Disetujui, menunggu terbit SK.',
+            'masa_kerja_jabatan': '0 Bulan 0 Tahun',
+            'ak_pendidikan_formal': '150.00',
+            'ak_minimal_jenjang': '150.00',
+            'pak-TOTAL_FORMS': '0',
+            'pak-INITIAL_FORMS': '0',
+            'pak-MIN_NUM_FORMS': '0',
+            'pak-MAX_NUM_FORMS': '1000',
+            'konv-TOTAL_FORMS': '0',
+            'konv-INITIAL_FORMS': '0',
+            'konv-MIN_NUM_FORMS': '0',
+            'konv-MAX_NUM_FORMS': '1000',
+        }
+
+        # File bukan PDF ditolak
+        bad_txt = SimpleUploadedFile('sk_salah.txt', b'bukan pdf', content_type='text/plain')
+        r_bad_ext = self.client.post(
+            reverse('admin_jad_nilai_aa', args=[pengajuan.id]),
+            {**base_payload, 'file_sk_aa_pdf': bad_txt},
+        )
+        self.assertEqual(r_bad_ext.status_code, 200)
+        self.assertIn('file_sk_aa_pdf', r_bad_ext.context['form'].errors)
+
+        # File PDF > 10 MB ditolak
+        big_pdf = SimpleUploadedFile('sk_besar.pdf', b'%PDF-1.4' + (b'0' * (10 * 1024 * 1024 + 10)), content_type='application/pdf')
+        r_big = self.client.post(
+            reverse('admin_jad_nilai_aa', args=[pengajuan.id]),
+            {**base_payload, 'file_sk_aa_pdf': big_pdf},
+        )
+        self.assertEqual(r_big.status_code, 200)
+        self.assertIn('file_sk_aa_pdf', r_big.context['form'].errors)
+
+        # Upload PDF valid saat status masih DISETUJUI -> tersimpan, Admin bisa unduh, tapi USER BELUM bisa lihat/unduh
+        valid_pdf = SimpleUploadedFile('sk_resmi.pdf', b'%PDF-1.4 SK Asisten Ahli Valid', content_type='application/pdf')
+        r_ok = self.client.post(
+            reverse('admin_jad_nilai_aa', args=[pengajuan.id]),
+            {**base_payload, 'file_sk_aa_pdf': valid_pdf},
+        )
+        self.assertRedirects(r_ok, reverse('admin_jad_nilai_aa', args=[pengajuan.id]))
+        pengajuan.refresh_from_db()
+        self.assertTrue(bool(pengajuan.file_sk_aa_pdf))
+
+        # Admin tetap bisa mengunduh PDF kapan saja
+        r_adm_dl = self.client.get(reverse('admin_jad_unduh_sk_aa_pdf', args=[pengajuan.id]))
+        self.assertEqual(r_adm_dl.status_code, 200)
+        self.assertEqual(r_adm_dl['Content-Type'], 'application/pdf')
+        r_adm_dl.close()
+
+        # User (dosen pengusul) BELUM boleh lihat/unduh saat status DISETUJUI
+        self.client.force_login(self.user_tp)
+        r_det_before = self.client.get(reverse('jad_detail', args=[pengajuan.id]))
+        self.assertEqual(r_det_before.status_code, 200)
+        self.assertNotContains(r_det_before, 'Unduh SK Asisten Ahli (PDF)')
+        self.assertContains(r_det_before, '1. Draft')
+        self.assertContains(r_det_before, '3. Revisi')
+        self.assertContains(r_det_before, '5. SK Terbit')
+        self.assertEqual(self.client.get(reverse('jad_unduh_sk_aa_pdf', args=[pengajuan.id])).status_code, 404)
+
+        # 4. Setelah status diubah ke SK_TERBIT -> user langsung melihat & bisa mengunduh SK AA PDF
+        pengajuan.status = 'SK_TERBIT'
+        pengajuan.save(update_fields=['status'])
+
+        r_det_after = self.client.get(reverse('jad_detail', args=[pengajuan.id]))
+        self.assertEqual(r_det_after.status_code, 200)
+        self.assertContains(r_det_after, 'Unduh SK Asisten Ahli (PDF)')
+
+        r_list_after = self.client.get(reverse('jad_list'))
+        self.assertContains(r_list_after, 'SK PDF')
+
+        r_usr_dl = self.client.get(reverse('jad_unduh_sk_aa_pdf', args=[pengajuan.id]))
+        self.assertEqual(r_usr_dl.status_code, 200)
+        self.assertEqual(r_usr_dl['Content-Type'], 'application/pdf')
+        self.assertEqual(b''.join(r_usr_dl.streaming_content), b'%PDF-1.4 SK Asisten Ahli Valid')
+        r_usr_dl.close()
+
+    def test_kategori_pelaksanaan_pengabdian_dan_penunjang_skp(self):
+        from skp.docx_generator import generate_skp_docx
+
+        periode = PeriodeSKP.objects.create(
+            dosen=self.dosen_lektor,
+            nama_periode='SKP Tahun 2026',
+            tahun=2026,
+            tanggal_mulai=date(2026, 1, 1),
+            tanggal_selesai=date(2026, 12, 31),
+            status='DIBUKA',
+        )
+        pejabat = PejabatPenilaiSKP.objects.create(
+            nama_lengkap='Dr. Pejabat Penilai',
+            nidn='0400000001',
+            jabatan='Wakil Rektor I',
+            aktif=True,
+        )
+
+        self.client.force_login(self.user_dosen)
+
+        # 1. Halaman Pengabdian menampilkan tree 8 opsi & label 4 kolom baru
+        r_abdi_get = self.client.get(reverse('daftar_kegiatan', args=[periode.id, 'pengabdian']))
+        self.assertEqual(r_abdi_get.status_code, 200)
+        self.assertContains(r_abdi_get, 'Pelaksanaan Pengabdian Kepada Masyarakat')
+        self.assertContains(r_abdi_get, 'Berdasarkan bidang keahlian')
+        self.assertContains(r_abdi_get, 'Judul Kegiatan/Artikel Pengabdian')
+        self.assertContains(r_abdi_get, 'Uraian Kegiatan &amp; Lokasi/Uraian Artikel Pengabdian')
+        self.assertContains(r_abdi_get, 'Tahun Kegiatan/Publish Artikel Pengabdian')
+        self.assertContains(r_abdi_get, 'Nomor SK Penugasan/Tautan Artikel Pengabdian')
+        self.assertEqual(len(KegiatanDosen.get_kategori_pelaksanaan_options('PENGABDIAN')), 8)
+
+        # Tolak kategori pengabdian yang tidak valid
+        r_abdi_bad = self.client.post(
+            reverse('daftar_kegiatan', args=[periode.id, 'pengabdian']),
+            {
+                'kategori_pelaksanaan': 'Kategori Ngawur Tidak Ada',
+                'judul_kegiatan': 'Pelatihan Uji',
+                'uraian_kegiatan': 'Uraian',
+            },
+        )
+        self.assertEqual(r_abdi_bad.status_code, 200)
+        self.assertIn('kategori_pelaksanaan', r_abdi_bad.context['form'].errors)
+
+        # Simpan Pengabdian dengan kategori valid & tautan artikel
+        kat_abdi = 'Berdasarkan bidang keahlian'
+        r_abdi_post = self.client.post(
+            reverse('daftar_kegiatan', args=[periode.id, 'pengabdian']),
+            {
+                'kategori_pelaksanaan': kat_abdi,
+                'judul_kegiatan': 'Pelatihan Desain Produk UMKM',
+                'uraian_kegiatan': 'Pendampingan kemasan di Sukabumi',
+                'tahun_kegiatan': '2026',
+                'nomor_sk': 'https://jurnal.nusaputra.ac.id/pengabdian/artikel-1',
+            },
+        )
+        self.assertRedirects(r_abdi_post, reverse('daftar_kegiatan', args=[periode.id, 'pengabdian']))
+
+        # 2. Halaman Penunjang TIDAK lagi menampilkan kotak kategori kegiatan (tetap 3 kolom asli)
+        r_tunj_get = self.client.get(reverse('daftar_kegiatan', args=[periode.id, 'penunjang']))
+        self.assertEqual(r_tunj_get.status_code, 200)
+        self.assertNotContains(r_tunj_get, 'kat-tree-box')
+        self.assertNotContains(r_tunj_get, 'Penunjang Kegiatan Akademik Dosen')
+        self.assertEqual(KegiatanDosen.get_kategori_pelaksanaan_options('PENUNJANG'), [])
+
+        # Simpan Penunjang dengan 3 kolom normal
+        r_tunj_post = self.client.post(
+            reverse('daftar_kegiatan', args=[periode.id, 'penunjang']),
+            {
+                'judul_kegiatan': 'Asosiasi Desainer Indonesia',
+                'profesi_peran': 'Sekretaris Jenderal',
+                'nomor_sk': 'SK-ORG-02/2026',
+            },
+        )
+        self.assertRedirects(r_tunj_post, reverse('daftar_kegiatan', args=[periode.id, 'penunjang']))
+
+        # 3. Tampil di Rekap SKP dan masuk ke Word SKP
+        r_rekap = self.client.get(reverse('rekap_skp', args=[periode.id]))
+        self.assertEqual(r_rekap.status_code, 200)
+        self.assertContains(r_rekap, kat_abdi)
+        self.assertContains(r_rekap, 'Sekretaris Jenderal')
+
+        kegiatan_qs = list(KegiatanDosen.objects.filter(dosen=self.dosen_lektor, periode=periode))
+        doc_buf = generate_skp_docx(self.dosen_lektor, periode, kegiatan_qs, pejabat)
+        doc = Document(doc_buf)
+        all_txt = '\n'.join(c.text for t in doc.tables for row in t.rows for c in row.cells)
+        self.assertIn(kat_abdi, all_txt)
+        self.assertIn('Sekretaris Jenderal', all_txt)
+
+    def test_bagian_3_dan_5_pengajuan_jad_khusus_admin(self):
+        from skp.models import PengajuanJAD
+
+        pengajuan = PengajuanJAD.objects.create(
+            dosen=self.dosen_lektor,
+            jalur='LEKTOR_KE_ATAS',
+            jabatan_asal='Asisten Ahli',
+            jabatan_tujuan='Lektor',
+            bidang_ilmu='Desain Produk',
+            tanggal_ba_komite=date(2026, 11, 24),
+            tanggal_surat_pengantar=date(2026, 11, 25),
+            nomor_ba_komite='009/BA-K/NPU/XII/2026',
+            nomor_surat_pengantar='010/Spn/NPU/XII/2026',
+        )
+
+        # 1. Dosen biasa tidak melihat Bagian 3 (Tanggal Dokumen) & Bagian 5 (Nomor Surat)
+        #    serta halaman buat baru tetap berjalan tanpa error initial tanggal
+        self.client.force_login(self.user_dosen)
+        r_new_dosen = self.client.get(reverse('jad_create'))
+        self.assertEqual(r_new_dosen.status_code, 200)
+        self.assertNotContains(r_new_dosen, 'Tanggal Dokumen')
+        self.assertNotContains(r_new_dosen, '5. Nomor Surat')
+        self.assertContains(r_new_dosen, '3. Data Diri Dosen')
+
+        r_form_dosen = self.client.get(reverse('jad_edit', args=[pengajuan.id]))
+        self.assertEqual(r_form_dosen.status_code, 200)
+        self.assertNotContains(r_form_dosen, 'Tanggal Dokumen')
+        self.assertNotContains(r_form_dosen, 'name="tanggal_ba_komite"')
+        self.assertNotContains(r_form_dosen, '5. Nomor Surat')
+        self.assertNotContains(r_form_dosen, 'name="nomor_ba_komite"')
+
+        r_post_dosen = self.client.post(
+            reverse('jad_edit', args=[pengajuan.id]),
+            {
+                'jalur': 'LEKTOR_KE_ATAS',
+                'jabatan_asal': 'Asisten Ahli',
+                'jabatan_tujuan': 'Lektor',
+                'bidang_ilmu': 'Desain Produk Baru',
+                'fakultas': 'Teknik Komputer dan Desain',
+                'prodi': 'Desain Komunikasi Visual',
+                'nama_lengkap': self.dosen_lektor.nama_lengkap,
+                'tanggal_ba_komite': '2030-01-01',
+                'tanggal_surat_pengantar': '2030-01-01',
+                'nomor_ba_komite': '999/RETAS/2026',
+                'nomor_surat_pengantar': '999/RETAS/2026',
+                'karya-TOTAL_FORMS': '1',
+                'karya-INITIAL_FORMS': '0',
+                'karya-MIN_NUM_FORMS': '0',
+                'karya-MAX_NUM_FORMS': '1000',
+            },
+        )
+        self.assertRedirects(r_post_dosen, reverse('jad_detail', args=[pengajuan.id]))
+        pengajuan.refresh_from_db()
+        self.assertEqual(pengajuan.bidang_ilmu, 'Desain Produk Baru')
+        self.assertEqual(pengajuan.tanggal_ba_komite, date(2026, 11, 24))
+        self.assertEqual(pengajuan.tanggal_surat_pengantar, date(2026, 11, 25))
+        self.assertEqual(pengajuan.nomor_ba_komite, '009/BA-K/NPU/XII/2026')
+        self.assertEqual(pengajuan.nomor_surat_pengantar, '010/Spn/NPU/XII/2026')
+
+        # 2. Akun Tim Penilai AA non-admin juga tidak melihat Bagian 3 & 5 (khusus admin)
+        self.client.force_login(self.user_penilai)
+        r_form_penilai = self.client.get(reverse('jad_edit', args=[pengajuan.id]))
+        self.assertEqual(r_form_penilai.status_code, 200)
+        self.assertNotContains(r_form_penilai, 'Tanggal Dokumen')
+        self.assertNotContains(r_form_penilai, '5. Nomor Surat')
+
+        # 3. Akun Admin melihat & dapat mengubah Bagian 3 & Bagian 5
+        self.client.post(
+            '/admin/login/',
+            {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'},
+        )
+        r_form_admin = self.client.get(reverse('admin_jad_edit', args=[pengajuan.id]))
+        self.assertEqual(r_form_admin.status_code, 200)
+        self.assertContains(r_form_admin, '3. Tanggal Dokumen')
+        self.assertContains(r_form_admin, 'name="tanggal_ba_komite"')
+        self.assertContains(r_form_admin, '4. Data Diri Dosen')
+        self.assertContains(r_form_admin, '5. Nomor Surat')
+        self.assertContains(r_form_admin, 'name="nomor_ba_komite"')
+
+        r_post_admin = self.client.post(
+            reverse('admin_jad_edit', args=[pengajuan.id]),
+            {
+                'jalur': 'LEKTOR_KE_ATAS',
+                'jabatan_asal': 'Asisten Ahli',
+                'jabatan_tujuan': 'Lektor',
+                'bidang_ilmu': 'Desain Produk Baru',
+                'fakultas': 'Teknik Komputer dan Desain',
+                'prodi': 'Desain Komunikasi Visual',
+                'nama_lengkap': self.dosen_lektor.nama_lengkap,
+                'tanggal_ba_komite': '2026-12-10',
+                'tanggal_surat_pengantar': '2026-12-11',
+                'nomor_ba_komite': '021/BA-K/NPU/XII/2026',
+                'nomor_surat_pengantar': '022/Spn/NPU/XII/2026',
+                'proporsi_penelitian': '45%',
+                'karya-TOTAL_FORMS': '1',
+                'karya-INITIAL_FORMS': '0',
+                'karya-MIN_NUM_FORMS': '0',
+                'karya-MAX_NUM_FORMS': '1000',
+            },
+        )
+        self.assertRedirects(r_post_admin, reverse('admin_jad_detail', args=[pengajuan.id]))
+        pengajuan.refresh_from_db()
+        self.assertEqual(pengajuan.tanggal_ba_komite, date(2026, 12, 10))
+        self.assertEqual(pengajuan.tanggal_surat_pengantar, date(2026, 12, 11))
+        self.assertEqual(pengajuan.nomor_ba_komite, '021/BA-K/NPU/XII/2026')
+        self.assertEqual(pengajuan.nomor_surat_pengantar, '022/Spn/NPU/XII/2026')
+        self.assertEqual(pengajuan.proporsi_penelitian, '45%')
+
+    def test_font_rockwell_12_14_dan_margin_aman_kop_semua_dokumen_jad(self):
+        from skp.jad_docx_generator import (
+            AA_DOC_CODES,
+            LEKTOR_DOC_CODES,
+            generate_jad_document_bytes,
+        )
+        from skp.models import KaryaIlmiahJAD, PengajuanJAD
+
+        pengajuan = PengajuanJAD.objects.create(
+            dosen=self.dosen_lektor,
+            jalur='ASISTEN_AHLI',
+            jabatan_asal='Tenaga Pengajar',
+            jabatan_tujuan='Asisten Ahli',
+            bidang_ilmu='Desain Produk dan Material',
+            fakultas='Teknik Komputer dan Desain',
+            prodi='Desain Komunikasi Visual',
+            tanggal_ba_komite=date(2026, 11, 24),
+            tanggal_pakta_keabsahan=date(2026, 11, 24),
+            tanggal_pakta_validasi=date(2026, 11, 24),
+            tanggal_ba_senat=date(2026, 11, 24),
+            tanggal_surat_pengantar=date(2026, 11, 24),
+            tanggal_pernyataan_pimpinan=date(2026, 11, 24),
+        )
+        KaryaIlmiahJAD.objects.create(
+            pengajuan=pengajuan,
+            jenis_karya='Jurnal Nasional Sinta 4',
+            judul='Judul Uji Rockwell',
+            identitas_karya='Jurnal NPU, Vol 1',
+            tautan='https://example.com/artikel',
+        )
+
+        letterhead_codes = {
+            'BA_KOMITE', 'PAKTA_VALIDASI', 'SURAT_PENGANTAR', 'PERNYATAAN_PIMPINAN',
+            'AA_PAK_PRESTASI', 'AA_KONVERSI_AK', 'AA_AKUMULASI_AK', 'AA_SK_REKTOR',
+        }
+        titled_codes = set(LEKTOR_DOC_CODES + AA_DOC_CODES) - {'SURAT_PENGANTAR'}
+
+        for code in LEKTOR_DOC_CODES + AA_DOC_CODES:
+            _, data = generate_jad_document_bytes(pengajuan, code)
+            doc = Document(io.BytesIO(data))
+            self.assertEqual(doc.styles['Normal'].font.name, 'Rockwell', f'Normal style bukan Rockwell pada {code}')
+            self.assertEqual(round(doc.styles['Normal'].font.size.pt), 12, f'Normal size bukan 12pt pada {code}')
+
+            if code in letterhead_codes:
+                sec = doc.sections[0]
+                self.assertGreaterEqual(sec.top_margin.cm, 4.4, f'Top margin {code} terlalu kecil ({sec.top_margin.cm:.2f}cm)')
+                self.assertGreaterEqual(sec.bottom_margin.cm, 4.6, f'Bottom margin {code} terlalu kecil ({sec.bottom_margin.cm:.2f}cm)')
+
+            sizes_found = set()
+            all_paragraphs = list(doc.paragraphs)
+            for t in doc.tables:
+                for row in t.rows:
+                    for cell in row.cells:
+                        all_paragraphs.extend(cell.paragraphs)
+            for p in all_paragraphs:
+                for run in p.runs:
+                    if not run.text or not run.text.strip():
+                        continue
+                    self.assertEqual(run.font.name, 'Rockwell', f'Run non-Rockwell ({run.font.name}) pada {code}: {run.text!r}')
+                    pt = round(run.font.size.pt) if run.font.size else 12
+                    self.assertIn(pt, (12, 14), f'Ukuran font bukan 12/14pt ({pt}pt) pada {code}: {run.text!r}')
+                    sizes_found.add(pt)
+
+            self.assertIn(12, sizes_found, f'Tidak ada teks 12pt pada {code}')
+            if code in titled_codes:
+                self.assertIn(14, sizes_found, f'Tidak ada judul 14pt pada {code}')
+
+    def test_dropdown_identitas_popup_bantuan_login_dan_visualisasi_2_slide(self):
+        # 1. Halaman login menyediakan link & modal pop-up bantuan lupa password dengan 3 kontak
+        r_login = self.client.get(reverse('login'))
+        self.assertEqual(r_login.status_code, 200)
+        self.assertContains(r_login, 'Butuh Bantuan Atau Lupa Password?')
+        self.assertContains(r_login, 'id="modalBantuanLogin"')
+        self.assertContains(r_login, 'lsu@nusaputra.ac.id')
+        self.assertContains(r_login, '085720952798')
+        self.assertContains(r_login, 'Ruangan LSU Lt. 6 Gedung B Universitas Nusa Putra')
+
+        # 2. Dashboard Dosen memiliki dropdown identitas ringkas di navbar, tanpa tombol dobel Opsi Akun
+        self.client.force_login(self.user_dosen)
+        r_dash = self.client.get(reverse('dashboard'))
+        self.assertEqual(r_dash.status_code, 200)
+        self.assertContains(r_dash, 'dropdown-menu')
+        self.assertContains(r_dash, 'Profil Dosen')
+        self.assertContains(r_dash, 'Arsip Dokumen')
+        self.assertContains(r_dash, 'Informasi Persyaratan JAD')
+        self.assertContains(r_dash, 'id="modalInfoJAD"')
+        self.assertNotContains(r_dash, 'Opsi Akun')
+
+        # 3. Dashboard Admin memiliki dropdown identitas ringkas
+        self.client.post(
+            '/admin/login/',
+            {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'},
+        )
+        r_admin = self.client.get('/admin/')
+        self.assertEqual(r_admin.status_code, 200)
+        self.assertContains(r_admin, 'Administrator Sistem')
+        self.assertContains(r_admin, 'Informasi Persyaratan JAD')
+        self.assertContains(r_admin, 'Ganti Password')
+
+        # 4. Visualisasi JAD memiliki 2 slide (Pie Chart + Line Chart Tren Kenaikan JAD per Tahun) yang otomatis menghitung TMT
+        r_vis = self.client.get(reverse('admin_jad_visualisasi'))
+        self.assertEqual(r_vis.status_code, 200)
+        self.assertContains(r_vis, 'id="slidePie"')
+        self.assertContains(r_vis, 'id="slideLine"')
+        self.assertContains(r_vis, 'id="jadPieChart"')
+        self.assertContains(r_vis, 'id="jadTrendLineChart"')
+        self.assertContains(r_vis, 'id="btnNextSlide"')
+        self.assertContains(r_vis, 'Perbandingan Persentase Kenaikan JAD Universitas Nusa Putra')
+        trend_data = r_vis.context['trend_data']
+        self.assertTrue(len(trend_data) >= 1)
+        # self.dosen_lektor (Asisten Ahli, TMT 2023) & self.dosen_penilai (Lektor, TMT 2022) terhitung otomatis
+        kumulatif_terakhir = trend_data[-1]['kumulatif']
+        self.assertGreaterEqual(kumulatif_terakhir, 2)
+        self.assertGreater(trend_data[-1]['percent_kumulatif'], 0)
+
+    def test_tambah_edit_dan_hapus_foto_profil_dosen(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        def _make_img(color, fmt='PNG', ext='png', size=(800, 800)):
+            buf = io.BytesIO()
+            Image.new('RGB', size, color=color).save(buf, format=fmt)
+            return SimpleUploadedFile(f'avatar.{ext}', buf.getvalue(), content_type=f'image/{ext}')
+
+        self.client.force_login(self.user_dosen)
+
+        # 1. Awalnya belum ada foto -> tombol "Tambah Foto" tampil, endpoint foto 404
+        r_get = self.client.get(reverse('profil_dosen'))
+        self.assertEqual(r_get.status_code, 200)
+        self.assertContains(r_get, 'Tambah Foto')
+        self.assertNotContains(r_get, 'Hapus Foto')
+        self.assertEqual(self.client.get(reverse('foto_profil_dosen', args=[self.dosen_lektor.id])).status_code, 404)
+
+        # 2. Tolak file bukan gambar
+        bad_file = SimpleUploadedFile('bukan_gambar.txt', b'hello', content_type='text/plain')
+        r_bad = self.client.post(
+            reverse('profil_dosen'),
+            {'nama_lengkap': self.dosen_lektor.nama_lengkap, 'foto_profil': bad_file},
+        )
+        self.assertEqual(r_bad.status_code, 200)
+        self.assertIn('foto_profil', r_bad.context['form'].errors)
+
+        # 3. Tambah foto profil valid (PNG 800x800 -> otomatis diperkecil <= 600px)
+        r_add = self.client.post(
+            reverse('profil_dosen'),
+            {'nama_lengkap': self.dosen_lektor.nama_lengkap, 'foto_profil': _make_img((126, 26, 76), 'PNG', 'png')},
+        )
+        self.assertRedirects(r_add, reverse('profil_dosen'))
+        self.dosen_lektor.refresh_from_db()
+        self.assertTrue(bool(self.dosen_lektor.foto_profil))
+        first_name = self.dosen_lektor.foto_profil.name
+
+        # Endpoint foto mengembalikan 200 image/png & tampil di profil + dashboard
+        r_img = self.client.get(reverse('foto_profil_dosen', args=[self.dosen_lektor.id]))
+        self.assertEqual(r_img.status_code, 200)
+        self.assertEqual(r_img['Content-Type'], 'image/png')
+        img_bytes = b''.join(r_img.streaming_content)
+        r_img.close()
+        with Image.open(io.BytesIO(img_bytes)) as saved_img:
+            self.assertLessEqual(max(saved_img.size), 600)
+
+        r_after_add = self.client.get(reverse('profil_dosen'))
+        self.assertContains(r_after_add, 'Edit / Ganti Foto')
+        self.assertContains(r_after_add, 'Hapus Foto')
+        r_dash = self.client.get(reverse('dashboard'))
+        self.assertContains(r_dash, reverse('foto_profil_dosen', args=[self.dosen_lektor.id]))
+
+        # 4. Edit / ganti foto profil dengan JPEG baru
+        r_edit = self.client.post(
+            reverse('profil_dosen'),
+            {'nama_lengkap': self.dosen_lektor.nama_lengkap, 'foto_profil': _make_img((37, 99, 235), 'JPEG', 'jpg')},
+        )
+        self.assertRedirects(r_edit, reverse('profil_dosen'))
+        self.dosen_lektor.refresh_from_db()
+        self.assertNotEqual(self.dosen_lektor.foto_profil.name, first_name)
+        r_img2 = self.client.get(reverse('foto_profil_dosen', args=[self.dosen_lektor.id]))
+        self.assertEqual(r_img2.status_code, 200)
+        self.assertEqual(r_img2['Content-Type'], 'image/jpeg')
+        r_img2.close()
+
+        # Dosen lain (non-penilai) tidak bisa mengakses foto profil dosen ini
+        self.client.force_login(self.user_tp)
+        self.assertEqual(self.client.get(reverse('foto_profil_dosen', args=[self.dosen_lektor.id])).status_code, 404)
+
+        # 5. Hapus foto profil
+        self.client.force_login(self.user_dosen)
+        r_del = self.client.post(reverse('profil_dosen'), {'hapus_foto': '1'})
+        self.assertRedirects(r_del, reverse('profil_dosen'))
+        self.dosen_lektor.refresh_from_db()
+        self.assertFalse(bool(self.dosen_lektor.foto_profil))
+        self.assertEqual(self.client.get(reverse('foto_profil_dosen', args=[self.dosen_lektor.id])).status_code, 404)
+        r_after_del = self.client.get(reverse('profil_dosen'))
+        self.assertContains(r_after_del, 'Tambah Foto')
+        self.assertNotContains(r_after_del, 'Hapus Foto')
+
+
+
 
 

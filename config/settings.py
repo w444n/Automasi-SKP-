@@ -27,6 +27,7 @@ SECRET_KEY = os.environ.get("SECRET_KEY")
 DEBUG = os.environ.get("DEBUG", "False").lower() == "true"
 
 ALLOWED_HOSTS = [
+    "lsu-jad-npu.vercel.app",
     "lsu-skp-dosen.vercel.app",
     "automasi-skp-9yc9.vercel.app",
     "localhost",
@@ -37,6 +38,7 @@ if os.environ.get("VERCEL_URL"):
     ALLOWED_HOSTS.append(os.environ["VERCEL_URL"])
 
 CSRF_TRUSTED_ORIGINS = [
+    "https://lsu-jad-npu.vercel.app",
     "https://lsu-skp-dosen.vercel.app",
     "https://automasi-skp-9yc9.vercel.app",
 ]
@@ -71,6 +73,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'skp.middleware.NoCacheAuthenticatedMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -174,6 +177,8 @@ MAILERS = {
 # Konfigurasi Media dan Autentikasi SKP
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 
 # Cloudinary untuk penyimpanan dokumen dan file media (fallback ke lokal bila env belum diatur)
 CLOUDINARY_STORAGE = {

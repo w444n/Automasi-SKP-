@@ -1,0 +1,103 @@
+{% extends 'skp/jad/_nav_wrapper.html' %}
+
+{% block title %}Pengajuan JAD · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
+
+{% block content %}
+<div class="card card-skp p-4 bg-white mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h1 class="h4 fw-bold mb-1"><i class="bi bi-award-fill ic-award me-2"></i>Pengajuan Jabatan Akademik Dosen (JAD)</h1>
+            <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
+                <span><strong class="text-dark">{{ info_jad.jabatan_saat_ini }}</strong></span>
+                <span>·</span>
+                <span>TMT: <strong>{% if info_jad.tmt_jad %}{{ info_jad.tmt_jad|date:'d M Y' }}{% else %}-{% endif %}</strong></span>
+                <span class="badge {{ info_jad.badge_class }}">{{ info_jad.status_label }}</span>
+            </div>
+        </div>
+        <div>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalInfoJAD">
+                <i class="bi bi-info-circle-fill ic-info me-1"></i>Informasi Persyaratan JAD
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Pilih Jenjang Pengajuan JAD (Aktif Sesuai JAD Terakhir Dosen) -->
+<div class="section-label mb-2">Pilih Jenjang Tujuan</div>
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-4">
+    {% for card in jenjang_cards %}
+        <div class="col">
+            <div class="card card-skp p-3 h-100 d-flex flex-column justify-content-between {% if card.aktif %}bg-white{% else %}bg-light opacity-75{% endif %}">
+                <div>
+                    {% if card.aktif %}
+                        <span class="badge {{ card.badge_class }} mb-2">{{ card.badge }}</span>
+                    {% elif card.is_current %}
+                        <span class="badge bg-secondary mb-2">Jabatan Saat Ini</span>
+                    {% else %}
+                        <span class="badge bg-light text-muted border mb-2">Sudah Dilalui</span>
+                    {% endif %}
+                    <h2 class="h6 fw-bold mb-1 {% if not card.aktif %}text-muted{% endif %}">{{ card.nama }}</h2>
+                    <p class="text-muted small mb-3">{{ card.desc }}</p>
+                </div>
+                {% if card.aktif %}
+                    <a href="{% url 'jad_create' %}?{{ card.query }}" class="btn {{ card.btn_class }} btn-sm w-100">{{ card.btn_label }}</a>
+                {% else %}
+                    <button type="button" class="btn btn-outline-secondary btn-sm w-100" disabled><i class="bi bi-lock me-1"></i>Terkunci</button>
+                {% endif %}
+            </div>
+        </div>
+    {% endfor %}
+</div>
+
+<div class="card card-skp p-4 bg-white">
+    <h2 class="h6 fw-bold mb-3"><i class="bi bi-file-earmark-text-fill ic-word me-2"></i>Daftar Pengajuan Saya</h2>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Tujuan</th>
+                    <th>Usulan</th>
+                    <th>Bidang Ilmu</th>
+                    <th>Status</th>
+                    <th>Tanggal</th>
+                    <th style="width: 170px;">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in pengajuan_list %}
+                    <tr>
+                        <td>
+                            {% if item.jalur == 'ASISTEN_AHLI' %}
+                                <span class="badge bg-warning text-dark">Asisten Ahli</span>
+                            {% else %}
+                                <span class="badge badge-tambahan">{{ item.jabatan_tujuan }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="fw-semibold">{{ item.jabatan_asal|default:'-' }} → {{ item.jabatan_tujuan }}</td>
+                        <td>{{ item.bidang_ilmu }}</td>
+                        <td>
+                            <span class="badge {% if item.status == 'SK_TERBIT' %}bg-success{% elif item.status == 'REVISI' %}bg-danger{% elif item.status == 'DISETUJUI' %}bg-info text-dark{% elif item.status == 'DRAFT' %}bg-secondary{% else %}bg-primary{% endif %}">
+                                {{ item.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="small text-muted">{{ item.updated_at|date:'d M Y' }}</td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <a href="{% url 'jad_detail' item.id %}" class="btn btn-primary btn-sm"><i class="bi bi-folder2-open me-1"></i>Buka</a>
+                                <a href="{% url 'jad_edit' item.id %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil-square me-1"></i>Edit</a>
+                                {% if item.jalur == 'ASISTEN_AHLI' and item.status == 'SK_TERBIT' and item.file_sk_aa_pdf %}
+                                    <a href="{% url 'jad_unduh_sk_aa_pdf' item.id %}" class="btn btn-success btn-sm" download><i class="bi bi-file-earmark-pdf me-1"></i>SK PDF</a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">Belum ada pengajuan JAD.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

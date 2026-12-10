@@ -1,0 +1,118 @@
+<style>
+    .kat-tree-box {
+        border: 1px solid #D8CFD3;
+        border-radius: 10px;
+        background: #FAF8F9;
+        padding: 10px 12px;
+    }
+    .kat-tree-root > summary {
+        list-style: none;
+        cursor: pointer;
+        font-weight: 700;
+        font-size: 0.92rem;
+        color: #1F2937;
+        padding: 6px 8px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        user-select: none;
+    }
+    .kat-tree-root > summary::-webkit-details-marker,
+    .kat-tree-group > summary::-webkit-details-marker {
+        display: none;
+    }
+    .kat-tree-caret {
+        display: inline-block;
+        font-size: 0.78rem;
+        color: #7E1A4C;
+        transition: transform 0.15s ease;
+    }
+    details:not([open]) > summary .kat-tree-caret {
+        transform: rotate(-90deg);
+    }
+    .kat-tree-group {
+        border: 1px solid #E5DDE0;
+        border-radius: 8px;
+        background: #FFFFFF;
+        margin-top: 8px;
+        overflow: hidden;
+    }
+    .kat-tree-group > summary {
+        list-style: none;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.875rem;
+        color: #374151;
+        background: #F4F1F3;
+        padding: 8px 12px;
+        border-bottom: 1px solid #E5DDE0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        user-select: none;
+    }
+    .kat-tree-option {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 14px;
+        margin: 0;
+        cursor: pointer;
+        font-size: 0.875rem;
+        color: #7E1A4C;
+        font-weight: 500;
+        border-bottom: 1px solid #F1ECEE;
+        transition: background-color 0.12s ease;
+    }
+    .kat-tree-option:last-child {
+        border-bottom: none;
+    }
+    .kat-tree-option:nth-child(even) {
+        background-color: #FAF9FA;
+    }
+    .kat-tree-option:hover {
+        background-color: #FDF2F8;
+    }
+    .kat-tree-option:has(input:checked) {
+        background-color: #FCE7F3;
+        color: #5C1136;
+        font-weight: 600;
+    }
+    .kat-tree-option input[type="radio"] {
+        width: 16px;
+        height: 16px;
+        accent-color: #7E1A4C;
+        flex-shrink: 0;
+        cursor: pointer;
+    }
+</style>
+
+<div class="kat-tree-box">
+    <details class="kat-tree-root" open>
+        <summary>
+            <span class="kat-tree-caret">▾</span>
+            <span>{{ kategori_tree.root }}</span>
+        </summary>
+        {% for grp in kategori_tree.groups %}
+            <details class="kat-tree-group" open>
+                <summary>
+                    <span class="kat-tree-caret">▾</span>
+                    <span>{{ grp.label }}</span>
+                </summary>
+                <div>
+                    {% for opt in grp.options %}
+                        <label class="kat-tree-option">
+                            <input
+                                type="radio"
+                                name="{{ field.html_name }}"
+                                value="{{ opt }}"
+                                {% if field.value == opt %}checked{% endif %}
+                            >
+                            <span>{{ opt }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </details>
+        {% endfor %}
+    </details>
+</div>
