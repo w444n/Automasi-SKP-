@@ -31,7 +31,7 @@
             {% if pengajuan.jalur == 'ASISTEN_AHLI' and is_penilai_aa %}
                 <a href="{% if is_admin_ctx %}{% url 'admin_jad_nilai_aa' pengajuan.id %}{% else %}{% url 'jad_nilai_aa' pengajuan.id %}{% endif %}" class="btn btn-primary btn-sm"><i class="bi bi-clipboard2-check me-1"></i>Nilai &amp; SK AA</a>
             {% endif %}
-            <a href="{% if is_admin_ctx %}{% url 'admin_jad_panel_aa' %}{% else %}{% url 'jad_list' %}{% endif %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Kembali</a>
+            <a href="{% if is_admin_ctx %}{% url 'admin_jad_panel_aa' %}{% elif pengajuan.jalur == 'ASISTEN_AHLI' and dosen and dosen.bisa_ajukan_aa %}{% url 'jad_list' %}{% else %}{% url 'pembuatan_dokumen' %}{% endif %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Kembali</a>
         </div>
     </div>
 

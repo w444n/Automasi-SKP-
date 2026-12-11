@@ -107,71 +107,22 @@ def jad_list(request):
     if dosen is None and is_penilai:
         return redirect('admin_jad_panel_aa' if is_admin_ctx else 'jad_panel_aa')
 
+    # Halaman Pengajuan khusus untuk Asisten Ahli saja (Tenaga Pengajar -> Asisten Ahli).
+    # Jenjang Asisten Ahli / Lektor / Lektor Kepala / Profesor diarahkan ke halaman Pembuatan Dokumen.
+    if dosen is not None and not dosen.bisa_ajukan_aa:
+        return redirect('pembuatan_dokumen')
+
     pengajuan_list = list(
-        PengajuanJAD.objects.filter(dosen=dosen)
+        PengajuanJAD.objects.filter(dosen=dosen, jalur='ASISTEN_AHLI')
         .prefetch_related('karya_ilmiah', 'dokumen_jad')
         .order_by('-updated_at', '-id')
     )
     info_jad = dosen.info_kenaikan_jad
-    allowed_ranks = set(dosen.jenjang_tujuan_tersedia)
-    jabatan_sekarang = info_jad['jabatan_saat_ini']
-
-    jenjang_cards = [
-        {
-            'nama': 'Asisten Ahli',
-            'jalur': 'ASISTEN_AHLI',
-            'badge': 'Internal PTS',
-            'badge_class': 'bg-warning text-dark',
-            'desc': 'Pengajuan & SK Rektor.',
-            'btn_label': 'Ajukan →',
-            'btn_class': 'btn-outline-primary',
-            'query': 'jalur=ASISTEN_AHLI&tujuan=Asisten+Ahli',
-            'aktif': 'Asisten Ahli' in allowed_ranks,
-            'is_current': jabatan_sekarang == 'Asisten Ahli',
-        },
-        {
-            'nama': 'Lektor',
-            'jalur': 'LEKTOR_KE_ATAS',
-            'badge': 'JAD PDDIKTI',
-            'badge_class': 'badge-tambahan',
-            'desc': 'Draft 6 berkas Word.',
-            'btn_label': 'Buat Draft →',
-            'btn_class': 'btn-primary',
-            'query': 'jalur=LEKTOR_KE_ATAS&tujuan=Lektor',
-            'aktif': 'Lektor' in allowed_ranks,
-            'is_current': jabatan_sekarang == 'Lektor',
-        },
-        {
-            'nama': 'Lektor Kepala',
-            'jalur': 'LEKTOR_KE_ATAS',
-            'badge': 'JAD PDDIKTI',
-            'badge_class': 'badge-tambahan',
-            'desc': 'Draft 6 berkas Word.',
-            'btn_label': 'Buat Draft →',
-            'btn_class': 'btn-primary',
-            'query': 'jalur=LEKTOR_KE_ATAS&tujuan=Lektor+Kepala',
-            'aktif': 'Lektor Kepala' in allowed_ranks,
-            'is_current': jabatan_sekarang == 'Lektor Kepala',
-        },
-        {
-            'nama': 'Profesor/Guru Besar',
-            'jalur': 'LEKTOR_KE_ATAS',
-            'badge': 'JAD PDDIKTI',
-            'badge_class': 'badge-tambahan',
-            'desc': 'Draft 6 berkas Word.',
-            'btn_label': 'Buat Draft →',
-            'btn_class': 'btn-primary',
-            'query': 'jalur=LEKTOR_KE_ATAS&tujuan=Profesor%2FGuru+Besar',
-            'aktif': 'Profesor/Guru Besar' in allowed_ranks,
-            'is_current': jabatan_sekarang == 'Profesor/Guru Besar',
-        },
-    ]
 
     ctx = {
         **_base_nav_ctx(is_admin_ctx, is_penilai, dosen),
         'pengajuan_list': pengajuan_list,
         'info_jad': info_jad,
-        'jenjang_cards': jenjang_cards,
     }
     return render(request, 'skp/jad/list.html', ctx)
 
@@ -216,25 +167,26 @@ def jad_create_or_edit(request, pengajuan_id=None):
 
     # Pembatasan jenjang tujuan sesuai JAD terakhir dosen (Opsi A) pada portal dosen non-admin
     if not can_edit_admin_section and pengajuan is None and target_dosen is not None:
+        fallback_view = 'jad_list' if target_dosen.bisa_ajukan_aa else 'pembuatan_dokumen'
         allowed_ranks = target_dosen.jenjang_tujuan_tersedia
         if not allowed_ranks:
             messages.info(
                 request,
                 'Anda sudah menduduki jenjang jabatan akademik tertinggi (Profesor/Guru Besar).',
             )
-            return redirect('jad_list')
+            return redirect(fallback_view)
         if tujuan_param and tujuan_param in valid_tujuan and tujuan_param not in allowed_ranks:
             messages.warning(
                 request,
                 f'Pengajuan ke {tujuan_param} tidak tersedia karena jabatan akademik Anda saat ini adalah {target_dosen.jabatan_normalisasi}.',
             )
-            return redirect('jad_list')
+            return redirect(fallback_view)
         if jalur_param == 'ASISTEN_AHLI' and 'Asisten Ahli' not in allowed_ranks:
             messages.warning(
                 request,
                 f'Pengajuan Asisten Ahli tidak tersedia karena jabatan akademik Anda saat ini adalah {target_dosen.jabatan_normalisasi}.',
             )
-            return redirect('jad_list')
+            return redirect(fallback_view)
 
     is_new = pengajuan is None
     was_lengkap = bool(pengajuan.berkas_admin_lengkap) if pengajuan else False

@@ -16,7 +16,9 @@
                 + Tambah Link Dokumen
             </button>
             <a class="btn btn-outline-secondary btn-sm" href="{% url 'pembuatan_dokumen' %}">Pembuatan Dokumen</a>
-            <a class="btn btn-outline-secondary btn-sm" href="{% url 'jad_list' %}">Pengajuan JAD</a>
+            {% if dosen.bisa_ajukan_aa %}
+                <a class="btn btn-outline-secondary btn-sm" href="{% url 'jad_list' %}">Pengajuan Asisten Ahli</a>
+            {% endif %}
             <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}">Dashboard</a>
         </div>
     </div>

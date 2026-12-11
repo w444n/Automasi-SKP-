@@ -451,6 +451,11 @@ class Dosen(models.Model):
             PeriodeSKP.objects.bulk_create(to_create, ignore_conflicts=True)
 
     @property
+    def bisa_ajukan_aa(self):
+        """True jika dosen berada di jenjang Tenaga Pengajar (berhak mengakses halaman Pengajuan Asisten Ahli)."""
+        return 'Asisten Ahli' in self.jenjang_tujuan_tersedia
+
+    @property
     def has_foto_profil(self):
         return bool(self.foto_profil_data or self.foto_profil)
 

@@ -12,7 +12,9 @@
             </div>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{% url 'jad_list' %}" class="btn btn-primary btn-sm">Ke Halaman Pengajuan JAD →</a>
+            {% if dosen.bisa_ajukan_aa %}
+                <a href="{% url 'jad_list' %}" class="btn btn-primary btn-sm">Ke Halaman Pengajuan Asisten Ahli →</a>
+            {% endif %}
             <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">Dashboard</a>
         </div>
     </div>

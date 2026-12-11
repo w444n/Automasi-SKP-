@@ -1,20 +1,21 @@
 {% extends 'skp/jad/_nav_wrapper.html' %}
 
-{% block title %}Pengajuan JAD · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
+{% block title %}Pengajuan Asisten Ahli · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
 
 {% block content %}
 <div class="card card-skp p-4 bg-white mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-            <h1 class="h4 fw-bold text-dark mb-1">Pengajuan Jabatan Akademik Dosen (JAD)</h1>
+            <h1 class="h4 fw-bold text-dark mb-1">Pengajuan Asisten Ahli</h1>
             <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
-                <span><strong class="text-dark">{{ info_jad.jabatan_saat_ini }}</strong></span>
+                <span><strong class="text-dark">{{ info_jad.jabatan_saat_ini }}</strong> → <strong class="text-primary">Asisten Ahli</strong></span>
                 <span>·</span>
                 <span>TMT: <strong>{% if info_jad.tmt_jad %}{{ info_jad.tmt_jad|date:'d M Y' }}{% else %}-{% endif %}</strong></span>
                 <span class="badge {{ info_jad.badge_class }}">{{ info_jad.status_label }}</span>
             </div>
         </div>
         <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'jad_create' %}?jalur=ASISTEN_AHLI&tujuan=Asisten+Ahli" class="btn btn-primary btn-sm">+ Buat Pengajuan Asisten Ahli</a>
             <a href="{% url 'pembuatan_dokumen' %}" class="btn btn-outline-primary btn-sm">Pembuatan Dokumen (6 Berkas &amp; SKP)</a>
             <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalInfoJAD">
                 Persyaratan JAD
@@ -23,77 +24,36 @@
     </div>
 </div>
 
-<!-- Pilih Jenjang Pengajuan JAD (Aktif Sesuai JAD Terakhir Dosen) -->
-<div class="section-label mb-2">Ajukan Kenaikan Jabatan</div>
-<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-4">
-    {% for card in jenjang_cards %}
-        <div class="col">
-            <div class="card card-skp p-3 h-100 d-flex flex-column justify-content-between {% if card.aktif %}bg-white{% else %}bg-light opacity-75{% endif %}">
-                <div>
-                    {% if card.aktif %}
-                        <span class="badge {{ card.badge_class }} mb-2">{{ card.badge }}</span>
-                    {% elif card.is_current %}
-                        <span class="badge bg-secondary mb-2">Jabatan Saat Ini</span>
-                    {% else %}
-                        <span class="badge bg-light text-muted border mb-2">Sudah Dilalui</span>
-                    {% endif %}
-                    <h2 class="h6 fw-bold mb-1 {% if not card.aktif %}text-muted{% endif %}">{{ card.nama }}</h2>
-                    <p class="text-muted small mb-3">{{ card.desc }}</p>
-                </div>
-                {% if card.aktif %}
-                    <a href="{% url 'jad_create' %}?{{ card.query }}" class="btn {{ card.btn_class }} btn-sm w-100">{{ card.btn_label }}</a>
-                {% else %}
-                    <button type="button" class="btn btn-outline-secondary btn-sm w-100" disabled><i class="bi bi-lock me-1"></i>Terkunci</button>
-                {% endif %}
-            </div>
-        </div>
-    {% endfor %}
-</div>
-
 <div class="card card-skp p-4 bg-white">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 class="h6 fw-bold text-dark mb-0">Daftar Pengajuan Saya</h2>
-        <span class="small text-muted">Untuk membuat 6 draft berkas &amp; SKP, buka halaman <a href="{% url 'pembuatan_dokumen' %}">Pembuatan Dokumen</a>.</span>
+        <div>
+            <h2 class="h6 fw-bold text-dark mb-0">Daftar Pengajuan Asisten Ahli Saya</h2>
+            <div class="small text-muted">Siapkan 6 berkas draft &amp; SKP di halaman <a href="{% url 'pembuatan_dokumen' %}">Pembuatan Dokumen</a>, lalu unggah 7 link Google Drive pada detail pengajuan.</div>
+        </div>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th>Tujuan</th>
                     <th>Usulan</th>
                     <th>Bidang Ilmu</th>
                     <th>Status &amp; Dokumen</th>
-                    <th>Tanggal</th>
-                    <th style="width: 220px;">Aksi</th>
+                    <th>Diperbarui</th>
+                    <th style="width: 240px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 {% for item in pengajuan_list %}
                     <tr>
-                        <td>
-                            {% if item.jalur == 'ASISTEN_AHLI' %}
-                                <span class="badge bg-warning text-dark">Asisten Ahli</span>
-                            {% else %}
-                                <span class="badge badge-tambahan">{{ item.jabatan_tujuan }}</span>
-                            {% endif %}
-                        </td>
-                        <td class="fw-semibold">{{ item.jabatan_asal|default:'-' }} → {{ item.jabatan_tujuan }}</td>
+                        <td class="fw-semibold">{{ item.jabatan_asal|default:'Tenaga Pengajar' }} → Asisten Ahli</td>
                         <td>{{ item.bidang_ilmu }}</td>
                         <td>
-                            {% if item.jalur == 'LEKTOR_KE_ATAS' %}
-                                {% if item.berkas_admin_lengkap %}
-                                    <span class="badge bg-success">Berkas Lengkap</span>
-                                {% else %}
-                                    <span class="badge bg-warning text-dark">Menunggu Admin</span>
-                                {% endif %}
-                            {% else %}
-                                <span class="badge {% if item.status == 'SK_TERBIT' %}bg-success{% elif item.status == 'REVISI' %}bg-danger{% elif item.status == 'DISETUJUI' %}bg-info text-dark{% elif item.status == 'DRAFT' %}bg-secondary{% else %}bg-primary{% endif %}">
-                                    {{ item.get_status_display }}
-                                </span>
-                                <span class="badge {% if item.aa_dokumen_drive_lengkap %}bg-light text-success border border-success{% else %}bg-light text-muted border{% endif %} ms-1">
-                                    {{ item.aa_dokumen_drive_terisi_count }}/7 Drive
-                                </span>
-                            {% endif %}
+                            <span class="badge {% if item.status == 'SK_TERBIT' %}bg-success{% elif item.status == 'REVISI' %}bg-danger{% elif item.status == 'DISETUJUI' %}bg-info text-dark{% elif item.status == 'DRAFT' %}bg-secondary{% else %}bg-primary{% endif %}">
+                                {{ item.get_status_display }}
+                            </span>
+                            <span class="badge {% if item.aa_dokumen_drive_lengkap %}bg-light text-success border border-success{% else %}bg-light text-muted border{% endif %} ms-1">
+                                {{ item.aa_dokumen_drive_terisi_count }}/7 Drive
+                            </span>
                         </td>
                         <td class="small text-muted">{{ item.updated_at|date:'d M Y' }}</td>
                         <td>
@@ -119,7 +79,9 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-4 small">Belum ada pengajuan JAD.</td>
+                        <td colspan="5" class="text-center text-muted py-4 small">
+                            Belum ada pengajuan Asisten Ahli. Klik <strong>+ Buat Pengajuan Asisten Ahli</strong> di atas untuk memulai.
+                        </td>
                     </tr>
                 {% endfor %}
             </tbody>

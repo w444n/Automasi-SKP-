@@ -451,9 +451,11 @@
                                         <li>
                                             <a class="dropdown-item small py-2" href="{% url 'pembuatan_dokumen' %}"><i class="bi bi-file-earmark-word ic-calendar me-2"></i>Pembuatan Dokumen</a>
                                         </li>
+                                        {% if request.user.data_dosen.bisa_ajukan_aa %}
                                         <li>
-                                            <a class="dropdown-item small py-2" href="{% url 'jad_list' %}"><i class="bi bi-award ic-award me-2"></i>Pengajuan JAD</a>
+                                            <a class="dropdown-item small py-2" href="{% url 'jad_list' %}"><i class="bi bi-award ic-award me-2"></i>Pengajuan Asisten Ahli</a>
                                         </li>
+                                        {% endif %}
                                         <li>
                                             <a class="dropdown-item small py-2" href="{% url 'riwayat_dokumen' %}"><i class="bi bi-folder2-open ic-folder me-2"></i>Arsip Dokumen</a>
                                         </li>

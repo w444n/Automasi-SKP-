@@ -1211,14 +1211,19 @@ class JADEcosystemTests(TestCase):
         self.assertEqual(Dosen.normalisasi_jabatan('Guru Besar'), 'Profesor/Guru Besar')
         self.assertEqual(Dosen.normalisasi_jabatan('Profesor'), 'Profesor/Guru Besar')
 
-        # Uji kasus Dosen Lektor Kepala -> hanya Profesor/Guru Besar yang aktif
+        # Uji kasus Dosen Lektor Kepala -> tidak punya halaman Pengajuan (redirect ke Pembuatan Dokumen),
+        # dan di Pembuatan Dokumen hanya Profesor/Guru Besar yang aktif
         self.dosen_lektor.jabatan_fungsional = 'Lektor Kepala'
         self.dosen_lektor.save(update_fields=['jabatan_fungsional'])
         self.client.force_login(self.user_dosen)
 
-        r_list = self.client.get(reverse('jad_list'))
-        self.assertEqual(r_list.status_code, 200)
-        cards = {c['nama']: c['aktif'] for c in r_list.context['jenjang_cards']}
+        self.assertRedirects(self.client.get(reverse('jad_list')), reverse('pembuatan_dokumen'))
+        r_dash_lk = self.client.get(reverse('dashboard'))
+        self.assertNotContains(r_dash_lk, 'Pengajuan Asisten Ahli')
+
+        r_doc = self.client.get(reverse('pembuatan_dokumen'))
+        self.assertEqual(r_doc.status_code, 200)
+        cards = {c['nama']: c['aktif'] for c in r_doc.context['jenjang_cards']}
         self.assertEqual(cards, {
             'Asisten Ahli': False,
             'Lektor': False,
@@ -1226,14 +1231,14 @@ class JADEcosystemTests(TestCase):
             'Profesor/Guru Besar': True,
         })
 
-        # Akses URL langsung ke jenjang yang sudah dilalui (mis. Lektor atau Asisten Ahli) ditolak & redirect ke jad_list
+        # Akses URL langsung ke jenjang yang sudah dilalui (mis. Lektor atau Asisten Ahli) ditolak & redirect ke pembuatan_dokumen
         self.assertRedirects(
             self.client.get(reverse('jad_create') + '?jalur=LEKTOR_KE_ATAS&tujuan=Lektor'),
-            reverse('jad_list'),
+            reverse('pembuatan_dokumen'),
         )
         self.assertRedirects(
             self.client.get(reverse('jad_create') + '?jalur=ASISTEN_AHLI&tujuan=Asisten+Ahli'),
-            reverse('jad_list'),
+            reverse('pembuatan_dokumen'),
         )
 
         # Akses ke Profesor/Guru Besar diizinkan & pilihan dropdown form hanya berisi Profesor/Guru Besar
@@ -1260,10 +1265,17 @@ class JADEcosystemTests(TestCase):
         self.assertEqual(r_post_bad.status_code, 200)
         self.assertTrue(r_post_bad.context['form'].errors)
 
-        # Uji Dosen Profesor/Guru Besar -> tidak bisa buat pengajuan baru (redirect ke jad_list)
+        # Uji Dosen Profesor/Guru Besar -> tidak bisa buat pengajuan baru (redirect ke pembuatan_dokumen)
         self.dosen_lektor.jabatan_fungsional = 'Profesor/Guru Besar'
         self.dosen_lektor.save(update_fields=['jabatan_fungsional'])
-        self.assertRedirects(self.client.get(reverse('jad_create')), reverse('jad_list'))
+        self.assertRedirects(self.client.get(reverse('jad_create')), reverse('pembuatan_dokumen'))
+
+        # Uji Dosen Tenaga Pengajar -> punya halaman Pengajuan Asisten Ahli (tanpa kartu Lektor/Lektor Kepala/Profesor)
+        self.client.force_login(self.user_tp)
+        r_aa_list = self.client.get(reverse('jad_list'))
+        self.assertEqual(r_aa_list.status_code, 200)
+        self.assertContains(r_aa_list, 'Pengajuan Asisten Ahli')
+        self.assertNotContains(r_aa_list, 'Buat Draft →')
 
     def test_status_5_tahap_dan_upload_sk_aa_pdf_admin_untuk_user(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
