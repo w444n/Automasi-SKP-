@@ -3,31 +3,26 @@
 {% block title %}Dashboard Dosen · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
 
 {% block content %}
-<!-- Kartu Identitas Dosen & Status JAD Terpadu (Hemat Ruang & Rapi) -->
+<!-- Kartu Identitas Dosen & Status JAD (Simpel & Bersih) -->
 <div class="card card-skp p-4 bg-white mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 border-bottom">
         <div class="d-flex align-items-center gap-3">
             {% if dosen.foto_profil %}
             <a href="{% url 'profil_dosen' %}" title="Edit Foto Profil" class="flex-shrink-0">
-                <img src="{% url 'foto_profil_dosen' dosen.id %}?v={{ dosen.foto_profil.name|urlencode }}"
-                    alt="Foto {{ dosen.nama_lengkap }}"
-                    style="width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 2px solid #F0C6DC;">
+                <img src="{% url 'foto_profil_dosen' dosen.id %}?v={{ dosen.foto_profil.name|urlencode }}" alt="Foto {{ dosen.nama_lengkap }}" style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 1.5px solid #EADAE2;">
             </a>
             {% endif %}
             <div>
-                <h1 class="h4 fw-bold mb-1">Selamat Datang</h1>
-                <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
-                    <strong class="text-dark">{{ dosen.nama_lengkap }}</strong>
-                    {% if dosen.homebase_prodi %}<span>· {{ dosen.homebase_prodi }}</span>{% endif %}
+                <h1 class="h5 fw-bold text-dark mb-0">{{ dosen.nama_lengkap }}</h1>
+                <div class="small text-muted">
+                    {% if dosen.homebase_prodi %}{{ dosen.homebase_prodi }} · {% endif %}Dosen Tetap Universitas Nusa Putra
                 </div>
             </div>
         </div>
         {% if is_penilai_aa %}
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <a class="btn btn-primary btn-sm" href="{% url 'jad_panel_aa' %}"><i
-                    class="bi bi-clipboard2-check-fill me-1"></i>Panel Penilai AA</a>
-            <a class="btn btn-outline-primary btn-sm" href="{% url 'jad_visualisasi' %}"><i
-                    class="bi bi-pie-chart-fill ic-chart me-1"></i>Visualisasi</a>
+            <a class="btn btn-primary btn-sm" href="{% url 'jad_panel_aa' %}">Panel Penilai AA</a>
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'jad_visualisasi' %}">Visualisasi JAD</a>
         </div>
         {% endif %}
     </div>
@@ -35,8 +30,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-3">
         <div>
             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                <i class="bi bi-award-fill ic-award"></i>
-                <span class="fw-bold text-dark">{{ info_jad.jabatan_saat_ini }}</span>
+                <span class="fw-semibold text-dark">{{ info_jad.jabatan_saat_ini }}</span>
                 {% if info_jad.jabatan_berikutnya %}
                 <span class="text-muted">→</span>
                 <span class="fw-semibold text-primary">{{ info_jad.jabatan_berikutnya }}</span>
@@ -44,50 +38,38 @@
                 <span class="badge {{ info_jad.badge_class }}">{{ info_jad.status_label }}</span>
             </div>
             <div class="small text-muted">
-                <i class="bi bi-calendar-event ic-calendar me-1"></i>TMT JAD: <strong>{% if info_jad.tmt_jad %}{{ info_jad.tmt_jad|date:'d M Y' }}{% else %}Belum diisi{% endif %}</strong>
-                {% if info_jad.target_tanggal %} · Target 2 Tahun: <strong>{{ info_jad.target_tanggal|date:'d M Y' }}</strong>{% endif %}
+                TMT JAD: <strong>{% if info_jad.tmt_jad %}{{ info_jad.tmt_jad|date:'d M Y' }}{% else %}Belum diisi{% endif %}</strong>{% if info_jad.target_tanggal %} · Target 2 Tahun: <strong>{{ info_jad.target_tanggal|date:'d M Y' }}</strong>{% endif %}
             </div>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal"
-                data-bs-target="#modalInfoJAD">
-                <i class="bi bi-info-circle-fill ic-info me-1"></i>Informasi
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalInfoJAD">
+                Persyaratan JAD
             </button>
-            <a href="{% url 'jad_list' %}" class="btn btn-primary btn-sm"><i class="bi bi-award-fill me-1"></i>Pengajuan
-                JAD{% if jumlah_pengajuan_jad %} ({{ jumlah_pengajuan_jad }}){% endif %}</a>
+            <a href="{% url 'jad_list' %}" class="btn btn-primary btn-sm">Pengajuan JAD{% if jumlah_pengajuan_jad %} ({{ jumlah_pengajuan_jad }}){% endif %}</a>
             {% if allowed_jad_ranks %}
             <div class="dropdown">
-                <button class="btn btn-outline-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown"
-                    aria-expanded="false">
-                    <i class="bi bi-plus-lg me-1"></i>Buat Pengajuan
+                <button class="btn btn-outline-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    + Buat Pengajuan
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                     {% if 'Asisten Ahli' in allowed_jad_ranks %}
-                    <li><a class="dropdown-item small"
-                            href="{% url 'jad_create' %}?jalur=ASISTEN_AHLI&tujuan=Asisten+Ahli">Asisten Ahli</a></li>
+                    <li><a class="dropdown-item small" href="{% url 'jad_create' %}?jalur=ASISTEN_AHLI&tujuan=Asisten+Ahli">Asisten Ahli</a></li>
                     {% else %}
                     <li><span class="dropdown-item small disabled text-muted">Asisten Ahli (Terkunci)</span></li>
                     {% endif %}
-                    <li>
-                        <hr class="dropdown-divider">
-                    </li>
+                    <li><hr class="dropdown-divider"></li>
                     {% if 'Lektor' in allowed_jad_ranks %}
-                    <li><a class="dropdown-item small"
-                            href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Lektor">Lektor</a></li>
+                    <li><a class="dropdown-item small" href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Lektor">Lektor</a></li>
                     {% else %}
                     <li><span class="dropdown-item small disabled text-muted">Lektor (Terkunci)</span></li>
                     {% endif %}
                     {% if 'Lektor Kepala' in allowed_jad_ranks %}
-                    <li><a class="dropdown-item small"
-                            href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Lektor+Kepala">Lektor Kepala</a>
-                    </li>
+                    <li><a class="dropdown-item small" href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Lektor+Kepala">Lektor Kepala</a></li>
                     {% else %}
                     <li><span class="dropdown-item small disabled text-muted">Lektor Kepala (Terkunci)</span></li>
                     {% endif %}
                     {% if 'Profesor/Guru Besar' in allowed_jad_ranks %}
-                    <li><a class="dropdown-item small"
-                            href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Profesor%2FGuru+Besar">Profesor/Guru
-                            Besar</a></li>
+                    <li><a class="dropdown-item small" href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Profesor%2FGuru+Besar">Profesor/Guru Besar</a></li>
                     {% else %}
                     <li><span class="dropdown-item small disabled text-muted">Profesor/Guru Besar (Terkunci)</span></li>
                     {% endif %}
@@ -98,58 +80,50 @@
     </div>
 </div>
 
-<!-- Ringkasan Angka (Bersih & Sejajar) -->
+<!-- Ringkasan Simpel (3 Kartu Utama) -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-lg-2">
-        <div class="card card-skp p-3 bg-white h-100">
+    <div class="col-md-4">
+        <div class="card card-skp p-3 bg-white h-100 d-flex flex-column justify-content-between">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+                <span class="text-muted small">Pengajuan JAD</span>
+                <span class="stat-value">{{ jumlah_pengajuan_jad }}</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-2">
+                <span class="small text-muted">Riwayat usulan kenaikan jabatan</span>
+                <a href="{% url 'jad_list' %}" class="small text-decoration-none fw-semibold">Lihat →</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card card-skp p-3 bg-white h-100 d-flex flex-column justify-content-between">
             <div class="d-flex align-items-center justify-content-between mb-1">
                 <span class="text-muted small">Kegiatan SKP</span>
-                <i class="bi bi-list-check ic-rekap fs-5"></i>
+                <span class="stat-value">{{ jumlah_kegiatan }}</span>
             </div>
-            <div class="stat-value">{{ jumlah_kegiatan }}</div>
+            <div class="small text-muted mt-2">
+                {% for x in ringkasan %}{{ x.nama }}: {{ x.jumlah }}{% if not forloop.last %} · {% endif %}{% endfor %}
+            </div>
         </div>
     </div>
-    <div class="col-6 col-lg-2">
-        <div class="card card-skp p-3 bg-white h-100">
+    <div class="col-md-4">
+        <div class="card card-skp p-3 bg-white h-100 d-flex flex-column justify-content-between">
             <div class="d-flex align-items-center justify-content-between mb-1">
                 <span class="text-muted small">Arsip Dokumen</span>
-                <i class="bi bi-folder2-open ic-folder fs-5"></i>
+                <span class="stat-value">{{ jumlah_total_arsip }}</span>
             </div>
-            <div class="stat-value">{{ jumlah_total_arsip }}</div>
-            <a href="{% url 'riwayat_dokumen' %}" class="small text-decoration-none mt-1 d-inline-block">Kelola →</a>
+            <div class="d-flex justify-content-between align-items-center mt-2">
+                <span class="small text-muted">SK Jafung, Ijazah, Serdos &amp; Lainnya</span>
+                <a href="{% url 'riwayat_dokumen' %}" class="small text-decoration-none fw-semibold">Kelola →</a>
+            </div>
         </div>
     </div>
-    {% for x in ringkasan %}
-    <div class="col-6 col-lg-2">
-        <div class="card card-skp p-3 bg-white h-100">
-            <div class="d-flex align-items-center justify-content-between mb-1">
-                <span class="text-muted small">{{ x.nama }}</span>
-                {% if x.kode == 'PENGAJARAN' %}
-                <i class="bi bi-easel2-fill ic-ajar fs-5"></i>
-                {% elif x.kode == 'PENELITIAN' %}
-                <i class="bi bi-journal-richtext ic-teliti fs-5"></i>
-                {% elif x.kode == 'PENGABDIAN' %}
-                <i class="bi bi-people-fill ic-abdi fs-5"></i>
-                {% else %}
-                <i class="bi bi-stars ic-tunjang fs-5"></i>
-                {% endif %}
-            </div>
-            <div class="stat-value">{{ x.jumlah }}</div>
-            {% if periode_utama %}
-            <a href="{% url 'daftar_kegiatan' periode_utama.id x.kode|lower %}"
-                class="small text-decoration-none mt-1 d-inline-block">Kelola →</a>
-            {% endif %}
-        </div>
-    </div>
-    {% endfor %}
 </div>
 
 <!-- Daftar Periode SKP -->
 <div class="card card-skp p-4 bg-white mb-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h5 fw-bold mb-0"><i class="bi bi-calendar-check-fill ic-calendar me-2"></i>Periode SKP</h2>
-        <a href="{% url 'periode_skp' %}" class="btn btn-outline-secondary btn-sm"><i
-                class="bi bi-calendar3 ic-calendar me-1"></i>Semua Periode</a>
+        <h2 class="h6 fw-bold text-dark mb-0">Periode SKP</h2>
+        <a href="{% url 'periode_skp' %}" class="small text-decoration-none fw-semibold">Semua Periode →</a>
     </div>
 
     <div class="table-responsive">
@@ -159,41 +133,39 @@
                     <th>Periode</th>
                     <th>Tanggal</th>
                     <th>Status</th>
-                    <th>Aksi</th>
+                    <th style="width: 240px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 {% for p in periode_list %}
                 <tr>
                     <td class="fw-semibold">{{ p.nama_periode }}</td>
-                    <td class="small">{{ p.tanggal_mulai|date:'d M Y' }} – {{ p.tanggal_selesai|date:'d M Y' }}</td>
+                    <td class="small text-muted">{{ p.tanggal_mulai|date:'d M Y' }} – {{ p.tanggal_selesai|date:'d M Y' }}</td>
                     <td>
                         <span class="badge {% if p.status == 'DIBUKA' %}bg-success{% else %}bg-secondary{% endif %}">
                             {{ p.get_status_display }}
                         </span>
                     </td>
                     <td>
-                        <div class="d-flex flex-wrap gap-1">
-                            <a class="btn btn-primary btn-sm" href="{% url 'rekap_skp' p.id %}"><i
-                                    class="bi bi-file-earmark-bar-graph me-1"></i>Rekap</a>
-                            <a class="btn btn-outline-primary btn-sm"
-                                href="{% url 'daftar_kegiatan' p.id 'pengajaran' %}"><i
-                                    class="bi bi-easel2-fill ic-ajar me-1"></i>Pengajaran</a>
-                            <a class="btn btn-outline-primary btn-sm"
-                                href="{% url 'daftar_kegiatan' p.id 'penelitian' %}"><i
-                                    class="bi bi-journal-richtext ic-teliti me-1"></i>Penelitian</a>
-                            <a class="btn btn-outline-primary btn-sm"
-                                href="{% url 'daftar_kegiatan' p.id 'pengabdian' %}"><i
-                                    class="bi bi-people-fill ic-abdi me-1"></i>Pengabdian</a>
-                            <a class="btn btn-outline-primary btn-sm"
-                                href="{% url 'daftar_kegiatan' p.id 'penunjang' %}"><i
-                                    class="bi bi-stars ic-tunjang me-1"></i>Penunjang</a>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="btn btn-primary btn-sm" href="{% url 'rekap_skp' p.id %}">Rekap</a>
+                            <div class="dropdown">
+                                <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    Input Kegiatan
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                    <li><a class="dropdown-item small" href="{% url 'daftar_kegiatan' p.id 'pengajaran' %}">Pengajaran</a></li>
+                                    <li><a class="dropdown-item small" href="{% url 'daftar_kegiatan' p.id 'penelitian' %}">Penelitian</a></li>
+                                    <li><a class="dropdown-item small" href="{% url 'daftar_kegiatan' p.id 'pengabdian' %}">Pengabdian</a></li>
+                                    <li><a class="dropdown-item small" href="{% url 'daftar_kegiatan' p.id 'penunjang' %}">Penunjang</a></li>
+                                </ul>
+                            </div>
                         </div>
                     </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="4" class="text-muted text-center py-4">
+                    <td colspan="4" class="text-muted text-center py-4 small">
                         Belum ada periode SKP yang dibuka oleh Admin.
                     </td>
                 </tr>
@@ -206,33 +178,33 @@
 <!-- Kolom Berita (Diinput oleh Admin untuk Seluruh Dosen) -->
 <div class="card card-skp p-4 bg-white">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h5 fw-bold mb-0"><i class="bi bi-newspaper ic-info me-2"></i>Berita</h2>
+        <h2 class="h6 fw-bold text-dark mb-0">Berita</h2>
         {% if berita_list %}
-            <span class="badge badge-tambahan">{{ berita_list|length }} Informasi</span>
+            <span class="small text-muted">{{ berita_list|length }} Informasi</span>
         {% endif %}
     </div>
 
     {% if berita_list %}
-        <div class="d-flex flex-column gap-3">
+        <div class="list-group list-group-flush">
             {% for b in berita_list %}
-                <div class="border rounded-3 p-3 {% if b.disematkan %}bg-light border-primary-subtle{% else %}bg-white{% endif %}">
+                <div class="list-group-item px-0 py-3">
                     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             {% if b.disematkan %}
-                                <span class="badge bg-primary"><i class="bi bi-pin-angle-fill me-1"></i>Penting</span>
+                                <span class="badge bg-primary">Penting</span>
                             {% endif %}
-                            <h3 class="h6 fw-bold text-dark mb-0">{{ b.judul }}</h3>
+                            <h3 class="h6 fw-semibold text-dark mb-0">{{ b.judul }}</h3>
                         </div>
-                        <span class="small text-muted text-nowrap"><i class="bi bi-clock me-1"></i>{{ b.dibuat_pada|date:'d M Y, H:i' }}</span>
+                        <span class="small text-muted text-nowrap">{{ b.dibuat_pada|date:'d M Y, H:i' }}</span>
                     </div>
-                    <p class="small text-muted mb-2" style="white-space: pre-line;">{{ b.isi|truncatechars:220 }}</p>
-                    <div class="d-flex flex-wrap align-items-center gap-2">
-                        <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalBerita{{ b.id }}">
-                            <i class="bi bi-book me-1"></i>Baca Selengkapnya
+                    <p class="small text-muted mb-2" style="white-space: pre-line;">{{ b.isi|truncatechars:200 }}</p>
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" data-bs-toggle="modal" data-bs-target="#modalBerita{{ b.id }}">
+                            Baca Selengkapnya →
                         </button>
                         {% if b.tautan %}
-                            <a href="{{ b.tautan }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">
-                                <i class="bi bi-box-arrow-up-right me-1"></i>Buka Tautan
+                            <a href="{{ b.tautan }}" target="_blank" rel="noopener noreferrer" class="small text-muted text-decoration-none">
+                                Buka Tautan ↗
                             </a>
                         {% endif %}
                     </div>
@@ -241,11 +213,11 @@
                 <!-- Modal Detail Berita -->
                 <div class="modal fade" id="modalBerita{{ b.id }}" tabindex="-1" aria-labelledby="modalBeritaLabel{{ b.id }}" aria-hidden="true">
                     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-                        <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
-                            <div class="modal-header text-white" style="background: linear-gradient(135deg, #5C1136 0%, #7E1A4C 100%);">
+                        <div class="modal-content border-0 shadow" style="border-radius: 12px; overflow: hidden;">
+                            <div class="modal-header text-white" style="background: #5C1136;">
                                 <div>
-                                    <h5 class="modal-title fw-bold mb-0" id="modalBeritaLabel{{ b.id }}">{{ b.judul }}</h5>
-                                    <div class="small" style="opacity: 0.9;"><i class="bi bi-clock me-1"></i>{{ b.dibuat_pada|date:'d M Y, H:i' }}</div>
+                                    <h5 class="modal-title fw-semibold mb-0" id="modalBeritaLabel{{ b.id }}">{{ b.judul }}</h5>
+                                    <div class="small" style="opacity: 0.85;">{{ b.dibuat_pada|date:'d M Y, H:i' }}</div>
                                 </div>
                                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
                             </div>
@@ -254,7 +226,7 @@
                                 {% if b.tautan %}
                                     <div class="mt-3 pt-3 border-top">
                                         <a href="{{ b.tautan }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm">
-                                            <i class="bi bi-box-arrow-up-right me-1"></i>Buka Tautan Informasi
+                                            Buka Tautan Informasi
                                         </a>
                                     </div>
                                 {% endif %}
@@ -268,8 +240,7 @@
             {% endfor %}
         </div>
     {% else %}
-        <div class="text-muted text-center py-4 small border rounded-3 bg-light-subtle">
-            <i class="bi bi-newspaper d-block fs-4 mb-1 opacity-50"></i>
+        <div class="text-muted text-center py-3 small">
             Belum ada berita atau informasi terbaru dari Admin.
         </div>
     {% endif %}

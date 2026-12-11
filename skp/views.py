@@ -24,6 +24,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from .context_processors import IMPERSONATE_SESSION_KEY
 from .docx_generator import generate_skp_docx
 from .forms import (
     ArsipDokumenDosenForm,
@@ -49,17 +50,14 @@ from .models import (
 
 def _require_dosen_ready(request):
     """
-    Memastikan pengguna terautentikasi memiliki data dosen aktif dan
-    telah mengganti password awal sebelum mengakses halaman aplikasi.
+    Memastikan pengguna terautentikasi memiliki data dosen tetap aktif.
+    Ganti password default bersifat imbauan (pemberitahuan), tidak memblokir akses portal.
     """
     dosen = getattr(request.user, 'data_dosen', None)
     if dosen is None or not dosen.aktif or not dosen.is_dosen_tetap:
         logout(request)
         messages.error(request, 'Akses portal hanya tersedia untuk akun Dosen Tetap yang aktif.')
         return None, redirect('login')
-
-    if dosen.wajib_ganti_password:
-        return None, redirect('ganti_password')
 
     return dosen, None
 
@@ -181,13 +179,88 @@ def _login_admin_session(request, user, response):
     return response
 
 
+def _start_impersonate_session(request, admin_user, dosen, response):
+    """
+    Membuat sesi portal dosen (cookie SESSION_COOKIE_NAME) atas nama akun dosen target
+    tanpa menyentuh cookie sesi admin (ADMIN_SESSION_COOKIE_NAME).
+    """
+    engine = import_module(settings.SESSION_ENGINE)
+    user_session = engine.SessionStore(request.COOKIES.get(settings.SESSION_COOKIE_NAME))
+    if not user_session.is_empty():
+        user_session.flush()
+    else:
+        user_session.create()
+
+    target_user = dosen.user
+    backend = settings.AUTHENTICATION_BACKENDS[0]
+    jabatan = dosen.jabatan_normalisasi
+    if dosen.is_tim_penilai_aa:
+        role_label = f'Tim Penilai AA · Dosen Tetap ({jabatan})'
+    else:
+        role_label = f'Dosen Tetap ({jabatan})'
+
+    user_session[SESSION_KEY] = str(target_user.pk)
+    user_session[BACKEND_SESSION_KEY] = backend
+    user_session[HASH_SESSION_KEY] = target_user.get_session_auth_hash()
+    user_session[IMPERSONATE_SESSION_KEY] = {
+        'admin_id': admin_user.pk,
+        'admin_name': admin_user.get_full_name() or admin_user.username,
+        'dosen_id': dosen.pk,
+        'dosen_name': dosen.nama_lengkap,
+        'dosen_identitas': dosen.nidn or dosen.nuptk or dosen.nip or target_user.username,
+        'role_label': role_label,
+    }
+    user_session.save()
+
+    response.set_cookie(
+        settings.SESSION_COOKIE_NAME,
+        user_session.session_key,
+        max_age=settings.SESSION_COOKIE_AGE,
+        domain=settings.SESSION_COOKIE_DOMAIN,
+        path=settings.SESSION_COOKIE_PATH,
+        secure=settings.SESSION_COOKIE_SECURE or None,
+        httponly=settings.SESSION_COOKIE_HTTPONLY or None,
+        samesite=settings.SESSION_COOKIE_SAMESITE,
+    )
+    return response
+
+
+@require_POST
+def admin_login_as_dosen(request, dosen_id):
+    """Khusus Admin: masuk ke portal sebagai akun Dosen Tetap aktif (Mode Login As)."""
+    if not (request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser)):
+        messages.error(request, 'Fitur Login As hanya dapat digunakan oleh Administrator.')
+        return redirect('login')
+
+    dosen = get_object_or_404(Dosen.objects.select_related('user'), pk=dosen_id)
+    if not dosen.aktif or not dosen.is_dosen_tetap or not dosen.user_id or not dosen.user.is_active:
+        messages.error(
+            request,
+            f'Tidak dapat Login As sebagai {dosen.nama_lengkap}. Pastikan status Dosen Tetap aktif dan memiliki akun login aktif.',
+        )
+        return redirect('admin:skp_dosen_changelist')
+
+    response = redirect('dashboard')
+    return _start_impersonate_session(request, request.user, dosen, response)
+
+
+@require_POST
+def leave_impersonate(request):
+    """Keluar dari mode Login As dan kembali langsung ke Dashboard Admin."""
+    is_imp = bool(request.session.get(IMPERSONATE_SESSION_KEY))
+    logout(request)
+    if is_imp:
+        return redirect('admin:index')
+    return redirect('login')
+
+
 def login_dosen(request):
     next_url = request.POST.get('next') or request.GET.get('next') or ''
     just_logged_out = request.GET.get('logged_out') == '1'
     if request.method == 'GET' and request.user.is_authenticated and not just_logged_out:
         dosen = getattr(request.user, 'data_dosen', None)
         if dosen and dosen.aktif and dosen.is_dosen_tetap:
-            return redirect('ganti_password' if dosen.wajib_ganti_password else 'dashboard')
+            return redirect('dashboard')
 
     form = LoginDosenForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -259,8 +332,6 @@ def login_dosen(request):
         login(request, user)
         request.session.set_expiry(60 * 60 * 24 * 30)
 
-        if dosen.wajib_ganti_password:
-            return redirect('ganti_password')
         if (
             next_url
             and not next_url.startswith('/admin')
@@ -280,7 +351,11 @@ def ganti_password(request):
         messages.error(request, 'Data dosen tidak ditemukan atau tidak aktif.')
         return redirect('login')
 
-    if not dosen.wajib_ganti_password:
+    if request.session.get(IMPERSONATE_SESSION_KEY):
+        messages.info(
+            request,
+            'Anda sedang dalam mode Login As. Gunakan aksi Reset Password di panel Admin jika ingin mengubah sandi dosen.',
+        )
         return redirect('dashboard')
 
     form = GantiPasswordForm(request.POST or None, user=request.user)
@@ -899,7 +974,10 @@ def favicon_ico(request):
 
 @require_POST
 def logout_dosen(request):
+    is_imp = bool(request.session.get(IMPERSONATE_SESSION_KEY))
     logout(request)
+    if is_imp:
+        return redirect('admin:index')
     return redirect('login')
 
 

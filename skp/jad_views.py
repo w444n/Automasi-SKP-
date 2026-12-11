@@ -72,9 +72,6 @@ def _actor_context(request):
         messages.error(request, 'Akses Sistem JAD hanya tersedia untuk akun Dosen Tetap yang aktif.')
         return None, False, False, False, redirect('login')
 
-    if dosen.wajib_ganti_password:
-        return None, False, False, False, redirect('ganti_password')
-
     return dosen, is_penilai, (user.is_staff or user.is_superuser), False, None
 
 

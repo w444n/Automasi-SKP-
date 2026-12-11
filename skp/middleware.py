@@ -107,6 +107,7 @@ class NoCacheAuthenticatedMiddleware:
         '/riwayat',
         '/unduh',
         '/ganti-password',
+        '/leave-impersonate',
         '/logout',
         '/login',
     )

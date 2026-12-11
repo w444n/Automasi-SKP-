@@ -6,7 +6,8 @@ from django.urls import include, path
 from skp import jad_views, views
 
 urlpatterns = [
-    # Rute JAD & Notifikasi khusus konteks Admin (menggunakan sesi cookie /admin yang terpisah)
+    # Rute JAD, Login As & Notifikasi khusus konteks Admin (menggunakan sesi cookie /admin yang terpisah)
+    path('admin/login-as/<int:dosen_id>/', views.admin_login_as_dosen, name='admin_login_as_dosen'),
     path('admin/notifikasi/<int:notif_id>/baca/', views.baca_notifikasi, name='admin_baca_notifikasi'),
     path('admin/notifikasi/baca-semua/', views.baca_semua_notifikasi, name='admin_baca_semua_notifikasi'),
     path('admin/arsip-dokumen/<int:arsip_id>/unduh/', views.unduh_arsip_dokumen, name='admin_unduh_arsip_dokumen'),

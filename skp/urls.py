@@ -53,5 +53,6 @@ urlpatterns = [
     path('aset/bg-kampus.jpg', views.bg_kampus_image, name='bg_kampus_image'),
     path('aset/logo-icon.png', views.logo_icon_png, name='logo_icon_png'),
     path('favicon.ico', views.favicon_ico, name='favicon_ico'),
+    path('leave-impersonate/', views.leave_impersonate, name='leave_impersonate'),
     path('logout/', views.logout_dosen, name='logout'),
 ]

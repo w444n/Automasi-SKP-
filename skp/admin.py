@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.db import models
+from django.urls import reverse
 from django.utils.html import format_html
 
 from .models import (
@@ -115,7 +116,10 @@ class DosenAdmin(admin.ModelAdmin):
         'tmt_jabatan_fungsional',
         'pengingat_jad_badge',
         'status_aktif_badge',
+        'aksi_login_as',
     )
+    list_select_related = ('user',)
+    readonly_fields = ('tombol_login_as_detail',)
     search_fields = (
         'nama_lengkap',
         'nip',
@@ -165,7 +169,7 @@ class DosenAdmin(admin.ModelAdmin):
         }),
         ('Pengaturan Akun & Akses Tim Penilai AA', {
             'description': 'Untuk Dosen Tetap Aktif yang belum memiliki akun, akun login otomatis dibuat saat Simpan (username NIDN/NUPTK, sandi default: Nusaputraku).',
-            'fields': ('user', 'is_tim_penilai_aa', 'aktif', 'wajib_ganti_password'),
+            'fields': ('user', 'tombol_login_as_detail', 'is_tim_penilai_aa', 'aktif', 'wajib_ganti_password'),
         }),
     )
     ordering = ('nama_lengkap',)
@@ -180,7 +184,7 @@ class DosenAdmin(admin.ModelAdmin):
                 self.message_user(
                     request,
                     f'Akun login otomatis dibuat untuk {obj.nama_lengkap} '
-                    f'(Username: {created_uname} | Sandi default: {DEFAULT_DOSEN_PASSWORD} — wajib ganti password saat login pertama).',
+                    f'(Username: {created_uname} | Sandi default: {DEFAULT_DOSEN_PASSWORD} — pemberitahuan ganti password aktif).',
                 )
         elif obj.user_id:
             u = obj.user
@@ -241,7 +245,7 @@ class DosenAdmin(admin.ModelAdmin):
                 reset_count += 1
         self.message_user(
             request,
-            f'Password untuk {reset_count} dosen tetap berhasil direset ke "{DEFAULT_DOSEN_PASSWORD}" (wajib ganti password saat login).',
+            f'Password untuk {reset_count} dosen tetap berhasil direset ke "{DEFAULT_DOSEN_PASSWORD}" (pemberitahuan ganti password aktif).',
         )
 
     @admin.display(description='NIP / NIDN / NUPTK')
@@ -275,6 +279,34 @@ class DosenAdmin(admin.ModelAdmin):
     @admin.display(description='Status', ordering='aktif')
     def status_aktif_badge(self, obj):
         return _render_status_badge(obj.aktif, 'Aktif', 'Tidak Aktif')
+
+    @admin.display(description='Aksi')
+    def aksi_login_as(self, obj):
+        if obj.aktif and obj.is_dosen_tetap and obj.user_id and obj.user.is_active:
+            url = reverse('admin_login_as_dosen', args=[obj.pk])
+            return format_html(
+                '<button type="submit" formaction="{}" formmethod="post" formnovalidate '
+                'class="skp-login-as-btn" title="Masuk sebagai {}">'
+                '<i class="bi bi-box-arrow-in-right"></i> Login As</button>',
+                url,
+                obj.nama_lengkap,
+            )
+        return format_html('<span style="color:#9CA3AF;font-size:12px;">-</span>')
+
+    @admin.display(description='Mode Login As')
+    def tombol_login_as_detail(self, obj):
+        if not obj or not obj.pk:
+            return format_html('<span style="color:#6B7280;font-size:12px;">Simpan data dosen terlebih dahulu untuk menggunakan Login As.</span>')
+        if obj.aktif and obj.is_dosen_tetap and obj.user_id and obj.user.is_active:
+            url = reverse('admin_login_as_dosen', args=[obj.pk])
+            return format_html(
+                '<button type="submit" formaction="{}" formmethod="post" formnovalidate '
+                'class="skp-login-as-btn"><i class="bi bi-box-arrow-in-right"></i> Login As {}</button> '
+                '<span style="color:#6B7280;font-size:12px;margin-left:8px;">Masuk ke portal sebagai dosen ini untuk pengecekan.</span>',
+                url,
+                obj.nama_lengkap,
+            )
+        return format_html('<span style="color:#9CA3AF;font-size:12px;">Hanya tersedia untuk Dosen Tetap aktif yang memiliki akun login.</span>')
 
 
 @admin.register(PeriodeSKP)
