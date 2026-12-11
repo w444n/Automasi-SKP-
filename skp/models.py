@@ -12,6 +12,7 @@ MAX_FOTO_PROFIL_BYTES = 3 * 1024 * 1024  # 3 MB
 ALLOWED_FOTO_PROFIL_EXTS = ('.jpg', '.jpeg', '.png', '.webp')
 MAX_ARSIP_DOKUMEN_BYTES = 10 * 1024 * 1024  # 10 MB
 ALLOWED_ARSIP_DOKUMEN_EXTS = ('.pdf', '.jpg', '.jpeg', '.png', '.webp', '.doc', '.docx')
+DEFAULT_DOSEN_PASSWORD = 'Nusaputraku'
 
 
 def validate_sk_aa_pdf(file_obj):
@@ -233,6 +234,23 @@ class Dosen(models.Model):
             models.Index(fields=['nama_lengkap'], name='idx_dosen_nama'),
             models.Index(fields=['aktif', 'nama_lengkap'], name='idx_dosen_aktif_nama'),
         ]
+
+    IKATAN_KERJA_CHOICES = [
+        ('Dosen Tetap', 'Dosen Tetap'),
+        ('Dosen Tidak Tetap', 'Dosen Tidak Tetap'),
+    ]
+
+    @classmethod
+    def normalisasi_ikatan_kerja(cls, raw_value):
+        """Menormalisasi ikatan kerja (PKWT & Tidak Tetap -> Dosen Tidak Tetap; lainnya -> Dosen Tetap)."""
+        teks = (raw_value or '').strip().lower()
+        if 'tidak tetap' in teks or 'pkwt' in teks or 'perjanjian kerja waktu tertentu' in teks:
+            return 'Dosen Tidak Tetap'
+        return 'Dosen Tetap'
+
+    @property
+    def is_dosen_tetap(self):
+        return self.normalisasi_ikatan_kerja(self.status_dosen_tetap) == 'Dosen Tetap'
 
     JABATAN_URUTAN = (
         'Tenaga Pengajar',

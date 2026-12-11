@@ -53,9 +53,9 @@ def _require_dosen_ready(request):
     telah mengganti password awal sebelum mengakses halaman aplikasi.
     """
     dosen = getattr(request.user, 'data_dosen', None)
-    if dosen is None or not dosen.aktif:
+    if dosen is None or not dosen.aktif or not dosen.is_dosen_tetap:
         logout(request)
-        messages.error(request, 'Silakan masuk menggunakan akun dosen yang aktif.')
+        messages.error(request, 'Akses portal hanya tersedia untuk akun Dosen Tetap yang aktif.')
         return None, redirect('login')
 
     if dosen.wajib_ganti_password:
@@ -186,7 +186,7 @@ def login_dosen(request):
     just_logged_out = request.GET.get('logged_out') == '1'
     if request.method == 'GET' and request.user.is_authenticated and not just_logged_out:
         dosen = getattr(request.user, 'data_dosen', None)
-        if dosen and dosen.aktif:
+        if dosen and dosen.aktif and dosen.is_dosen_tetap:
             return redirect('ganti_password' if dosen.wajib_ganti_password else 'dashboard')
 
     form = LoginDosenForm(request.POST or None)
@@ -232,6 +232,14 @@ def login_dosen(request):
             return render(request, 'skp/login.html', {'form': form, 'next': next_url})
 
         dosen = matches[0]
+        if not dosen.is_dosen_tetap:
+            messages.error(
+                request,
+                'Akses portal Sistem JAD hanya berlaku untuk Dosen Tetap aktif. '
+                'Data Dosen Tidak Tetap dikelola Admin untuk keperluan Arsip Dokumen.',
+            )
+            return render(request, 'skp/login.html', {'form': form, 'next': next_url})
+
         if not dosen.aktif or dosen.user is None or not dosen.user.is_active:
             messages.error(
                 request,
@@ -267,7 +275,7 @@ def login_dosen(request):
 @login_required(login_url='login')
 def ganti_password(request):
     dosen = getattr(request.user, 'data_dosen', None)
-    if dosen is None or not dosen.aktif:
+    if dosen is None or not dosen.aktif or not dosen.is_dosen_tetap:
         logout(request)
         messages.error(request, 'Data dosen tidak ditemukan atau tidak aktif.')
         return redirect('login')

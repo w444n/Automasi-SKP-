@@ -6,6 +6,7 @@ from django.db import models
 from django.utils.html import format_html
 
 from .models import (
+    DEFAULT_DOSEN_PASSWORD,
     ArsipDokumenDosen,
     Berita,
     Dosen,
@@ -44,6 +45,12 @@ class DosenAdminForm(forms.ModelForm):
         choices=Dosen.JABATAN_CHOICES,
         required=False,
     )
+    status_dosen_tetap = forms.ChoiceField(
+        label='Ikatan Kerja',
+        choices=Dosen.IKATAN_KERJA_CHOICES,
+        initial='Dosen Tetap',
+        required=True,
+    )
 
     class Meta:
         model = Dosen
@@ -53,11 +60,46 @@ class DosenAdminForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if self.instance and self.instance.pk:
             self.initial['jabatan_fungsional'] = self.instance.jabatan_normalisasi
+            self.initial['status_dosen_tetap'] = Dosen.normalisasi_ikatan_kerja(self.instance.status_dosen_tetap)
         else:
             self.initial['jabatan_fungsional'] = 'Tenaga Pengajar'
+            self.initial['status_dosen_tetap'] = 'Dosen Tetap'
 
     def clean_jabatan_fungsional(self):
         return Dosen.normalisasi_jabatan(self.cleaned_data.get('jabatan_fungsional'))
+
+    def clean_status_dosen_tetap(self):
+        return Dosen.normalisasi_ikatan_kerja(self.cleaned_data.get('status_dosen_tetap'))
+
+
+def _ensure_dosen_tetap_account(dosen):
+    """
+    Membuat akun login User secara otomatis untuk Dosen Tetap aktif yang belum memiliki akun,
+    menggunakan username NIDN/NUPTK/NIP dan sandi default Nusaputraku (wajib ganti password).
+    Mengembalikan (user, created_username) atau (None, None).
+    """
+    if not dosen.aktif or not dosen.is_dosen_tetap or dosen.user_id:
+        return None, None
+    base_username = (dosen.nidn or dosen.nuptk or dosen.nip or '').strip()
+    if not base_username:
+        return None, None
+    username = base_username
+    if User.objects.filter(username=username).exists():
+        username = f'{base_username}_{dosen.pk}'
+        if User.objects.filter(username=username).exists():
+            return None, None
+    user = User(
+        username=username,
+        first_name=(dosen.nama_lengkap or '')[:150],
+        email=dosen.email or '',
+        is_active=True,
+    )
+    user.set_password(DEFAULT_DOSEN_PASSWORD)
+    user.save()
+    dosen.user = user
+    dosen.wajib_ganti_password = True
+    dosen.save(update_fields=['user', 'wajib_ganti_password', 'updated_at'])
+    return user, username
 
 
 @admin.register(Dosen)
@@ -68,6 +110,7 @@ class DosenAdmin(admin.ModelAdmin):
         'nama_lengkap',
         'identitas_ringkas',
         'homebase_prodi',
+        'ikatan_kerja_badge',
         'jabatan_fungsional',
         'tmt_jabatan_fungsional',
         'pengingat_jad_badge',
@@ -80,11 +123,13 @@ class DosenAdmin(admin.ModelAdmin):
         'nuptk',
         'email',
         'homebase_prodi',
+        'status_dosen_tetap',
         'jabatan_fungsional',
     )
     list_filter = ()
+    actions = ('nonaktifkan_dosen', 'aktifkan_kembali_dosen', 'reset_password_default')
     fieldsets = (
-        ('Identitas Dosen', {
+        ('Identitas & Klasifikasi Dosen', {
             'fields': (
                 'foto_profil',
                 'nama_lengkap',
@@ -119,6 +164,7 @@ class DosenAdmin(admin.ModelAdmin):
             ),
         }),
         ('Pengaturan Akun & Akses Tim Penilai AA', {
+            'description': 'Untuk Dosen Tetap Aktif yang belum memiliki akun, akun login otomatis dibuat saat Simpan (username NIDN/NUPTK, sandi default: Nusaputraku).',
             'fields': ('user', 'is_tim_penilai_aa', 'aktif', 'wajib_ganti_password'),
         }),
     )
@@ -126,12 +172,94 @@ class DosenAdmin(admin.ModelAdmin):
     list_per_page = 25
     show_full_result_count = False
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if obj.aktif and obj.is_dosen_tetap and not obj.user_id:
+            _, created_uname = _ensure_dosen_tetap_account(obj)
+            if created_uname:
+                self.message_user(
+                    request,
+                    f'Akun login otomatis dibuat untuk {obj.nama_lengkap} '
+                    f'(Username: {created_uname} | Sandi default: {DEFAULT_DOSEN_PASSWORD} — wajib ganti password saat login pertama).',
+                )
+        elif obj.user_id:
+            u = obj.user
+            if not (u.is_staff or u.is_superuser):
+                should_active = bool(obj.aktif and obj.is_dosen_tetap)
+                if u.is_active != should_active:
+                    u.is_active = should_active
+                    u.save(update_fields=['is_active'])
+
+    @admin.action(description='Nonaktifkan Dosen (Berhenti — akun dinonaktifkan, arsip tetap tersimpan)')
+    def nonaktifkan_dosen(self, request, queryset):
+        dosen_list = list(queryset.select_related('user'))
+        user_ids = [
+            d.user_id for d in dosen_list
+            if d.user_id and not (d.user.is_staff or d.user.is_superuser)
+        ]
+        count = queryset.update(aktif=False)
+        if user_ids:
+            User.objects.filter(pk__in=user_ids).update(is_active=False)
+        self.message_user(
+            request,
+            f'{count} dosen berhasil dinonaktifkan (akun login dinonaktifkan, seluruh arsip dokumen tetap tersimpan aman).',
+        )
+
+    @admin.action(description='Aktifkan Kembali Dosen')
+    def aktifkan_kembali_dosen(self, request, queryset):
+        count = queryset.update(aktif=True)
+        auto_created = 0
+        for d in queryset.select_related('user'):
+            if d.is_dosen_tetap:
+                if d.user_id:
+                    if not d.user.is_active:
+                        d.user.is_active = True
+                        d.user.save(update_fields=['is_active'])
+                else:
+                    _, created_uname = _ensure_dosen_tetap_account(d)
+                    if created_uname:
+                        auto_created += 1
+        extra = f' ({auto_created} akun baru otomatis dibuat dengan sandi {DEFAULT_DOSEN_PASSWORD})' if auto_created else ''
+        self.message_user(request, f'{count} dosen berhasil diaktifkan kembali{extra}.')
+
+    @admin.action(description='Reset Password ke Sandi Default (Nusaputraku)')
+    def reset_password_default(self, request, queryset):
+        reset_count = 0
+        for d in queryset.select_related('user'):
+            if not d.is_dosen_tetap:
+                continue
+            if not d.user_id and d.aktif:
+                _, created_uname = _ensure_dosen_tetap_account(d)
+                if created_uname:
+                    reset_count += 1
+                continue
+            if d.user_id and not (d.user.is_staff or d.user.is_superuser):
+                d.user.set_password(DEFAULT_DOSEN_PASSWORD)
+                d.user.save(update_fields=['password'])
+                d.wajib_ganti_password = True
+                d.save(update_fields=['wajib_ganti_password', 'updated_at'])
+                reset_count += 1
+        self.message_user(
+            request,
+            f'Password untuk {reset_count} dosen tetap berhasil direset ke "{DEFAULT_DOSEN_PASSWORD}" (wajib ganti password saat login).',
+        )
+
     @admin.display(description='NIP / NIDN / NUPTK')
     def identitas_ringkas(self, obj):
         return obj.nidn or obj.nuptk or obj.nip or '-'
 
+    @admin.display(description='Ikatan Kerja', ordering='status_dosen_tetap')
+    def ikatan_kerja_badge(self, obj):
+        if obj.is_dosen_tetap:
+            return format_html('<span class="skp-badge skp-badge-maroon">{}</span>', 'Dosen Tetap')
+        return format_html('<span class="skp-badge skp-badge-muted">{}</span>', 'Dosen Tidak Tetap')
+
     @admin.display(description='Pengingat 2 Thn JAD')
     def pengingat_jad_badge(self, obj):
+        if not obj.aktif:
+            return format_html('<span class="skp-badge skp-badge-muted">{}</span>', 'Tidak Aktif')
+        if not obj.is_dosen_tetap:
+            return format_html('<span class="skp-badge skp-badge-muted">{}</span>', 'Khusus Arsip')
         info = obj.info_kenaikan_jad
         kode = info['status_kode']
         if kode == 'MEMENUHI':
@@ -146,7 +274,7 @@ class DosenAdmin(admin.ModelAdmin):
 
     @admin.display(description='Status', ordering='aktif')
     def status_aktif_badge(self, obj):
-        return _render_status_badge(obj.aktif)
+        return _render_status_badge(obj.aktif, 'Aktif', 'Tidak Aktif')
 
 
 @admin.register(PeriodeSKP)

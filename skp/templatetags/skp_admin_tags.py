@@ -48,7 +48,7 @@ def get_skp_admin_summary():
         f"SELECT "
         f"(SELECT COUNT(*) FROM {tables['dosen']}), "
         f"(SELECT COUNT(*) FROM {tables['dosen']} WHERE aktif = %s), "
-        f"(SELECT COUNT(*) FROM {tables['dosen']} WHERE aktif = %s AND tmt_jabatan_fungsional IS NOT NULL AND tmt_jabatan_fungsional <= %s AND jabatan_fungsional NOT IN ('Profesor/Guru Besar', 'Profesor', 'Guru Besar')), "
+        f"(SELECT COUNT(*) FROM {tables['dosen']} WHERE aktif = %s AND COALESCE(status_dosen_tetap, '') != 'Dosen Tidak Tetap' AND tmt_jabatan_fungsional IS NOT NULL AND tmt_jabatan_fungsional <= %s AND jabatan_fungsional NOT IN ('Profesor/Guru Besar', 'Profesor', 'Guru Besar')), "
         f"(SELECT COUNT(*) FROM {tables['periode']}), "
         f"(SELECT COUNT(*) FROM {tables['kegiatan']}), "
         f"(SELECT COUNT(*) FROM {tables['pejabat']}), "

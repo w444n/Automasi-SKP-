@@ -48,7 +48,7 @@ def is_user_tim_penilai_aa(user):
     if user.is_staff or user.is_superuser:
         return True
     dosen = getattr(user, 'data_dosen', None)
-    return bool(dosen and dosen.aktif and dosen.is_tim_penilai_aa)
+    return bool(dosen and dosen.aktif and dosen.is_dosen_tetap and dosen.is_tim_penilai_aa)
 
 
 def _actor_context(request):
@@ -66,10 +66,10 @@ def _actor_context(request):
             return None, False, False, True, redirect('login')
         return dosen, True, True, True, None
 
-    if dosen is None or not dosen.aktif:
+    if dosen is None or not dosen.aktif or not dosen.is_dosen_tetap:
         if user.is_staff or user.is_superuser:
             return None, True, True, False, None
-        messages.error(request, 'Silakan masuk menggunakan akun yang aktif.')
+        messages.error(request, 'Akses Sistem JAD hanya tersedia untuk akun Dosen Tetap yang aktif.')
         return None, False, False, False, redirect('login')
 
     if dosen.wajib_ganti_password:
@@ -202,6 +202,7 @@ def jad_create_or_edit(request, pengajuan_id=None):
             pilih_dosen_mode = True
             dosen_choices = list(
                 Dosen.objects.filter(aktif=True)
+                .exclude(status_dosen_tetap='Dosen Tidak Tetap')
                 .only('id', 'nama_lengkap', 'nidn', 'nuptk', 'jabatan_fungsional', 'homebase_prodi')
                 .order_by('nama_lengkap')
             )
@@ -872,9 +873,10 @@ def jad_visualisasi(request):
 
     all_dosen = list(
         Dosen.objects.filter(aktif=True)
+        .exclude(status_dosen_tetap='Dosen Tidak Tetap')
         .only(
             'id', 'nama_lengkap', 'nidn', 'nuptk', 'nip',
-            'homebase_prodi', 'pangkat_golongan',
+            'homebase_prodi', 'pangkat_golongan', 'status_dosen_tetap',
             'jabatan_fungsional', 'tmt_jabatan_fungsional',
         )
         .order_by('nama_lengkap')

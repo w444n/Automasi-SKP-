@@ -2036,6 +2036,133 @@ class JADEcosystemTests(TestCase):
             self.assertGreaterEqual(len(calls), 2)
             self.assertTrue(any('api.cloudinary.com' in u and 'signature=' in u for u in calls))
 
+    def test_aturan_dosen_tetap_tidak_tetap_nonaktif_dan_otomasi_admin(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from skp.models import ArsipDokumenDosen, DEFAULT_DOSEN_PASSWORD
+
+        self.client.post(
+            '/admin/login/',
+            {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'},
+        )
+
+        # 1. Admin tambah Dosen Tetap baru tanpa mengisi User -> akun otomatis dibuat (sandi Nusaputraku, wajib ganti password)
+        r_add_tetap = self.client.post(
+            reverse('admin:skp_dosen_add'),
+            {
+                'nama_lengkap': 'Dosen Tetap Baru, M.Kom',
+                'nidn': '0499001122',
+                'homebase_prodi': 'Teknik Informatika (S1)',
+                'status_dosen_tetap': 'Dosen Tetap',
+                'jabatan_fungsional': 'Asisten Ahli',
+                'tmt_jabatan_fungsional': '2023-01-01',
+                'aktif': 'on',
+            },
+        )
+        self.assertRedirects(r_add_tetap, reverse('admin:skp_dosen_changelist'))
+        d_tetap = Dosen.objects.select_related('user').get(nidn='0499001122')
+        self.assertIsNotNone(d_tetap.user)
+        self.assertEqual(d_tetap.user.username, '0499001122')
+        self.assertTrue(d_tetap.user.check_password(DEFAULT_DOSEN_PASSWORD))
+        self.assertTrue(d_tetap.wajib_ganti_password)
+
+        # 2. Admin tambah Dosen Tidak Tetap -> TIDAK dibuatkan akun login, TIDAK masuk Visualisasi JAD, tapi bisa diarsipkan
+        r_add_tt = self.client.post(
+            reverse('admin:skp_dosen_add'),
+            {
+                'nama_lengkap': 'Dosen Tidak Tetap Uji, M.T',
+                'nidn': '8999003344',
+                'homebase_prodi': 'Teknik Sipil (S1)',
+                'status_dosen_tetap': 'Dosen Tidak Tetap',
+                'jabatan_fungsional': 'Lektor',
+                'tmt_jabatan_fungsional': '2022-01-01',
+                'aktif': 'on',
+            },
+        )
+        self.assertRedirects(r_add_tt, reverse('admin:skp_dosen_changelist'))
+        d_tt = Dosen.objects.get(nidn='8999003344')
+        self.assertIsNone(d_tt.user)
+        self.assertFalse(d_tt.is_dosen_tetap)
+
+        # Visualisasi hanya menampilkan Dosen Tetap Aktif (d_tetap ada, d_tt tidak masuk)
+        r_vis = self.client.get(reverse('admin_jad_visualisasi'))
+        self.assertEqual(r_vis.status_code, 200)
+        self.assertContains(r_vis, 'Dosen Tetap Baru, M.Kom')
+        self.assertNotContains(r_vis, 'Dosen Tidak Tetap Uji, M.T')
+
+        # Arsip Dokumen Admin dapat menyimpan & mengunduh file milik Dosen Tidak Tetap
+        pdf_tt = SimpleUploadedFile('ijazah_tt.pdf', b'%PDF-1.4 ijazah tidak tetap', content_type='application/pdf')
+        arsip_tt = ArsipDokumenDosen.objects.create(
+            dosen=d_tt,
+            kategori='IJAZAH',
+            judul='Ijazah S2 Tidak Tetap',
+            file_dokumen=pdf_tt,
+        )
+        r_dl_tt = self.client.get(reverse('admin_unduh_arsip_dokumen', args=[arsip_tt.id]))
+        self.assertEqual(r_dl_tt.status_code, 200)
+        r_dl_tt.close()
+
+        # 3. Nonaktifkan Dosen Tetap (berhenti) -> akun nonaktif, keluar dari Visualisasi, namun Arsip tetap utuh & bisa diunduh Admin
+        pdf_t = SimpleUploadedFile('sk_tetap.pdf', b'%PDF-1.4 sk tetap', content_type='application/pdf')
+        arsip_t = ArsipDokumenDosen.objects.create(
+            dosen=d_tetap,
+            kategori='SK_JAFUNG',
+            judul='SK Asisten Ahli Tetap',
+            file_dokumen=pdf_t,
+        )
+        r_deact = self.client.post(
+            reverse('admin:skp_dosen_changelist'),
+            {
+                'action': 'nonaktifkan_dosen',
+                '_selected_action': [str(d_tetap.id)],
+            },
+        )
+        self.assertRedirects(r_deact, reverse('admin:skp_dosen_changelist'))
+        d_tetap.refresh_from_db()
+        d_tetap.user.refresh_from_db()
+        self.assertFalse(d_tetap.aktif)
+        self.assertFalse(d_tetap.user.is_active)
+
+        # Tidak masuk Visualisasi lagi
+        r_vis_after = self.client.get(reverse('admin_jad_visualisasi'))
+        self.assertNotContains(r_vis_after, 'Dosen Tetap Baru, M.Kom')
+
+        # Tidak bisa login lagi
+        r_try_login = self.client.post(
+            reverse('login'),
+            {'identifier': '0499001122', 'password': DEFAULT_DOSEN_PASSWORD},
+        )
+        self.assertEqual(r_try_login.status_code, 200)
+
+        # Arsip dokumen tetap tersimpan & bisa diunduh Admin
+        self.assertTrue(ArsipDokumenDosen.objects.filter(pk=arsip_t.id).exists())
+        r_dl_t = self.client.get(reverse('admin_unduh_arsip_dokumen', args=[arsip_t.id]))
+        self.assertEqual(r_dl_t.status_code, 200)
+        r_dl_t.close()
+
+        # 4. Aktifkan kembali & Reset password ke Nusaputraku
+        self.client.post(
+            reverse('admin:skp_dosen_changelist'),
+            {'action': 'aktifkan_kembali_dosen', '_selected_action': [str(d_tetap.id)]},
+        )
+        d_tetap.refresh_from_db()
+        d_tetap.user.refresh_from_db()
+        self.assertTrue(d_tetap.aktif)
+        self.assertTrue(d_tetap.user.is_active)
+
+        d_tetap.user.set_password('PasswordBaru99!')
+        d_tetap.user.save()
+        d_tetap.wajib_ganti_password = False
+        d_tetap.save(update_fields=['wajib_ganti_password'])
+
+        self.client.post(
+            reverse('admin:skp_dosen_changelist'),
+            {'action': 'reset_password_default', '_selected_action': [str(d_tetap.id)]},
+        )
+        d_tetap.refresh_from_db()
+        d_tetap.user.refresh_from_db()
+        self.assertTrue(d_tetap.user.check_password(DEFAULT_DOSEN_PASSWORD))
+        self.assertTrue(d_tetap.wajib_ganti_password)
+
 
 
 
