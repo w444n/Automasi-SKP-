@@ -1,5 +1,5 @@
 <li class="nav-item dropdown ms-lg-1">
-    <a class="nav-link position-relative d-inline-flex align-items-center justify-content-center px-2 py-1" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifikasi" title="Notifikasi">
+    <a class="nav-link position-relative d-inline-flex align-items-center justify-content-center px-2 py-1" href="#" role="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Notifikasi" title="Notifikasi">
         <i class="bi bi-bell-fill m-0" style="font-size: 1.05rem; color: #FDE68A;"></i>
         {% if notif_unread_count %}
             <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem; padding: 0.22em 0.48em;">
@@ -7,50 +7,68 @@
             </span>
         {% endif %}
     </a>
-    <div class="dropdown-menu dropdown-menu-end shadow border-0 mt-2 p-0" style="width: 340px; max-width: 92vw; border-radius: 12px; overflow: hidden;">
-        <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center bg-light">
-            <span class="fw-bold small text-dark"><i class="bi bi-bell-fill ic-award me-1"></i>Notifikasi{% if notif_unread_count %} <span class="badge bg-danger ms-1">{{ notif_unread_count }}</span>{% endif %}</span>
-            {% if notif_unread_count %}
-                <form method="post" action="{% if is_admin_notif_ctx %}{% url 'admin_baca_semua_notifikasi' %}{% else %}{% url 'baca_semua_notifikasi' %}{% endif %}" class="m-0">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none small fw-semibold" style="font-size: 0.76rem;">Tandai semua dibaca</button>
-                </form>
-            {% endif %}
+    <div class="dropdown-menu dropdown-menu-end shadow border-0 mt-2 p-0" style="width: 360px; max-width: 92vw; border-radius: 12px; overflow: hidden;">
+        <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center gap-2 bg-light">
+            <span class="fw-bold small text-dark text-nowrap"><i class="bi bi-bell-fill ic-award me-1"></i>Notifikasi{% if notif_unread_count %} <span class="badge bg-danger ms-1">{{ notif_unread_count }}</span>{% endif %}</span>
+            <div class="d-flex align-items-center gap-2">
+                {% if notif_unread_count %}
+                    <form method="post" action="{% if is_admin_notif_ctx %}{% url 'admin_baca_semua_notifikasi' %}{% else %}{% url 'baca_semua_notifikasi' %}{% endif %}" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none small fw-semibold" style="font-size: 0.74rem;">Tandai dibaca</button>
+                    </form>
+                {% endif %}
+                {% if notif_recent_list %}
+                    <form method="post" action="{% if is_admin_notif_ctx %}{% url 'admin_hapus_semua_notifikasi' %}{% else %}{% url 'hapus_semua_notifikasi' %}{% endif %}" class="m-0" onsubmit="return confirm('Hapus semua notifikasi Anda?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="btn btn-link btn-sm p-0 text-danger text-decoration-none small fw-semibold" style="font-size: 0.74rem;">Hapus semua</button>
+                    </form>
+                {% endif %}
+            </div>
         </div>
         <div style="max-height: 360px; overflow-y: auto;">
             {% for n in notif_recent_list %}
-                <a href="{% if is_admin_notif_ctx %}{% url 'admin_baca_notifikasi' n.id %}{% else %}{% url 'baca_notifikasi' n.id %}{% endif %}" class="dropdown-item px-3 py-2 border-bottom text-wrap" style="{% if not n.sudah_dibaca %}background-color: #FDF2F8;{% endif %}">
-                    <div class="d-flex align-items-start gap-2">
-                        <span class="mt-1 flex-shrink-0">
-                            {% if n.kategori == 'JAD_SIAP' %}
-                                <i class="bi bi-file-earmark-check-fill ic-check"></i>
-                            {% elif n.kategori == 'JAD_BARU' %}
-                                <i class="bi bi-award-fill ic-award"></i>
-                            {% elif n.kategori == 'AA_DIAJUKAN' %}
-                                <i class="bi bi-clipboard2-check-fill ic-chart"></i>
-                            {% elif n.kategori == 'AA_STATUS' %}
-                                <i class="bi bi-patch-check-fill ic-check"></i>
-                            {% elif n.kategori == 'SKP_PERIODE' %}
-                                <i class="bi bi-calendar-check-fill ic-calendar"></i>
-                            {% else %}
-                                <i class="bi bi-info-circle-fill ic-info"></i>
-                            {% endif %}
-                        </span>
-                        <div class="flex-grow-1" style="min-width: 0;">
-                            <div class="d-flex justify-content-between align-items-start gap-2">
-                                <div class="small {% if not n.sudah_dibaca %}fw-bold text-dark{% else %}fw-semibold text-secondary{% endif %}" style="line-height: 1.3;">{{ n.judul }}</div>
-                                {% if not n.sudah_dibaca %}
-                                    <span class="rounded-circle bg-danger flex-shrink-0 mt-1" style="width: 7px; height: 7px;"></span>
+                <div class="d-flex align-items-stretch border-bottom" style="{% if not n.sudah_dibaca %}background-color: #FDF2F8;{% endif %}">
+                    <a href="{% if is_admin_notif_ctx %}{% url 'admin_baca_notifikasi' n.id %}{% else %}{% url 'baca_notifikasi' n.id %}{% endif %}" class="dropdown-item px-3 py-2 text-wrap flex-grow-1" style="background: transparent; min-width: 0;">
+                        <div class="d-flex align-items-start gap-2">
+                            <span class="mt-1 flex-shrink-0">
+                                {% if n.kategori == 'JAD_SIAP' %}
+                                    <i class="bi bi-file-earmark-check-fill ic-check"></i>
+                                {% elif n.kategori == 'JAD_BARU' %}
+                                    <i class="bi bi-award-fill ic-award"></i>
+                                {% elif n.kategori == 'AA_DIAJUKAN' %}
+                                    <i class="bi bi-clipboard2-check-fill ic-chart"></i>
+                                {% elif n.kategori == 'AA_STATUS' %}
+                                    <i class="bi bi-patch-check-fill ic-check"></i>
+                                {% elif n.kategori == 'SKP_PERIODE' %}
+                                    <i class="bi bi-calendar-check-fill ic-calendar"></i>
+                                {% else %}
+                                    <i class="bi bi-info-circle-fill ic-info"></i>
                                 {% endif %}
+                            </span>
+                            <div class="flex-grow-1" style="min-width: 0;">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="small {% if not n.sudah_dibaca %}fw-bold text-dark{% else %}fw-semibold text-secondary{% endif %}" style="line-height: 1.3;">{{ n.judul }}</div>
+                                    {% if not n.sudah_dibaca %}
+                                        <span class="rounded-circle bg-danger flex-shrink-0 mt-1" style="width: 7px; height: 7px;"></span>
+                                    {% endif %}
+                                </div>
+                                {% if n.pesan %}
+                                    <div class="text-muted mt-1" style="font-size: 0.76rem; line-height: 1.35;">{{ n.pesan|truncatechars:120 }}</div>
+                                {% endif %}
+                                <div class="text-muted mt-1" style="font-size: 0.7rem;">{{ n.dibuat_pada|date:'d M Y, H:i' }}</div>
                             </div>
-                            {% if n.pesan %}
-                                <div class="text-muted mt-1" style="font-size: 0.76rem; line-height: 1.35;">{{ n.pesan|truncatechars:120 }}</div>
-                            {% endif %}
-                            <div class="text-muted mt-1" style="font-size: 0.7rem;">{{ n.dibuat_pada|date:'d M Y, H:i' }}</div>
                         </div>
-                    </div>
-                </a>
+                    </a>
+                    <form method="post" action="{% if is_admin_notif_ctx %}{% url 'admin_hapus_notifikasi' n.id %}{% else %}{% url 'hapus_notifikasi' n.id %}{% endif %}" class="d-flex align-items-start pt-2 pe-2 m-0 flex-shrink-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="btn btn-link btn-sm p-1 text-muted" title="Hapus notifikasi ini" aria-label="Hapus notifikasi" style="line-height: 1;">
+                            <i class="bi bi-x-lg" style="font-size: 0.72rem;"></i>
+                        </button>
+                    </form>
+                </div>
             {% empty %}
                 <div class="text-center text-muted py-4 px-3 small">
                     <i class="bi bi-bell-slash d-block fs-4 mb-1 opacity-50"></i>

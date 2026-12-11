@@ -2369,6 +2369,119 @@ class JADEcosystemTests(TestCase):
         self.assertRedirects(r_del_panel, reverse('jad_panel_aa') + '?tab=aa')
         self.assertFalse(PengajuanJAD.objects.filter(pk=peng_aa.id).exists())
 
+    def test_notifikasi_hapus_semua_akun_target_terpisah_dan_auto_hapus_saat_draft_dihapus(self):
+        from skp.models import DokumenSKP, Notifikasi, PejabatPenilaiSKP, PengajuanJAD, PeriodeSKP
+
+        admin_u = User.objects.get(username='admin_jad')
+        Notifikasi.objects.all().delete()
+
+        # 1. Pembuatan Draft 6 Berkas (AA maupun Lektor) -> notifikasi KHUSUS ke Admin saja, TIDAK ke Validator/Asesor
+        self.client.force_login(self.user_tp)
+        r_draft_aa = self.client.post(
+            reverse('jad_create'),
+            {
+                'jalur': 'ASISTEN_AHLI',
+                'jabatan_asal': 'Tenaga Pengajar',
+                'jabatan_tujuan': 'Asisten Ahli',
+                'bidang_ilmu': 'Desain Visual',
+                'fakultas': 'Teknik Komputer dan Desain',
+                'prodi': 'DKV',
+                'nama_lengkap': self.dosen_tp.nama_lengkap,
+                'karya-TOTAL_FORMS': '1',
+                'karya-INITIAL_FORMS': '0',
+                'karya-MIN_NUM_FORMS': '0',
+                'karya-MAX_NUM_FORMS': '1000',
+                'karya-0-jenis_karya': 'Sinta 4',
+                'karya-0-judul': 'Artikel Uji',
+                'karya-0-identitas_karya': 'Vol 1',
+                'karya-0-tautan': 'https://example.com',
+            },
+        )
+        self.assertEqual(r_draft_aa.status_code, 302)
+        peng_draft = PengajuanJAD.objects.filter(dosen=self.dosen_tp).order_by('-id').first()
+        self.assertTrue(Notifikasi.objects.filter(penerima=admin_u, kategori='JAD_BARU', tautan=f'/admin/jad/{peng_draft.id}/').exists())
+        self.assertFalse(Notifikasi.objects.filter(penerima=self.user_penilai).exists())
+
+        # 2. Jika dosen menghapus draft-nya -> notifikasi di Admin OTOMATIS ikut terhapus
+        r_del_draft = self.client.post(reverse('jad_delete', args=[peng_draft.id]))
+        self.assertEqual(r_del_draft.status_code, 302)
+        self.assertFalse(Notifikasi.objects.filter(tautan__startswith=f'/admin/jad/{peng_draft.id}/').exists())
+
+        # 3. Pembuatan / Generate SKP -> notifikasi KHUSUS ke Admin saja, TIDAK ke Validator/Asesor;
+        #    saat DokumenSKP / PeriodeSKP dihapus -> notifikasi terkait OTOMATIS terhapus
+        PejabatPenilaiSKP.objects.create(nama_lengkap='Dr. Pejabat', nidn='0400999999', jabatan='WR I', aktif=True)
+        periode = PeriodeSKP.objects.create(
+            dosen=self.dosen_tp,
+            nama_periode='SKP Tahun 2026',
+            tahun=2026,
+            tanggal_mulai=date(2026, 1, 1),
+            tanggal_selesai=date(2026, 12, 31),
+            status='DIBUKA',
+        )
+        r_skp = self.client.get(reverse('generate_skp', args=[periode.id]))
+        self.assertEqual(r_skp.status_code, 200)
+        dok_skp = DokumenSKP.objects.filter(dosen=self.dosen_tp, periode=periode).first()
+        self.assertIsNotNone(dok_skp)
+        self.assertTrue(Notifikasi.objects.filter(penerima=admin_u, tautan=f'/admin/skp/dokumenskp/{dok_skp.id}/change/').exists())
+        self.assertFalse(Notifikasi.objects.filter(penerima=self.user_penilai).exists())
+
+        # Hapus periode -> cascade hapus DokumenSKP -> notifikasi otomatis ikut terhapus
+        periode.delete()
+        self.assertFalse(Notifikasi.objects.filter(tautan__startswith=f'/admin/skp/dokumenskp/{dok_skp.id}/').exists())
+
+        # 4. Pengajuan AA (7/7 link Drive lengkap) -> notifikasi masuk ke Admin DAN ke Validator/Asesor;
+        #    bila dihapus -> notifikasi di Admin & Validator/Asesor OTOMATIS ikut terhapus
+        peng_aa = PengajuanJAD.objects.create(
+            dosen=self.dosen_tp,
+            jalur='ASISTEN_AHLI',
+            jabatan_asal='Tenaga Pengajar',
+            jabatan_tujuan='Asisten Ahli',
+            bidang_ilmu='Studi Visual',
+            status='DRAFT',
+            link_drive_ba_komite='https://drive.google.com/file/d/n1/view',
+            link_drive_pakta_keabsahan='https://drive.google.com/file/d/n2/view',
+            link_drive_pakta_validasi='https://drive.google.com/file/d/n3/view',
+            link_drive_ba_senat='https://drive.google.com/file/d/n4/view',
+            link_drive_surat_pengantar='https://drive.google.com/file/d/n5/view',
+            link_drive_pernyataan_pimpinan='https://drive.google.com/file/d/n6/view',
+            link_drive_skp='https://drive.google.com/file/d/n7/view',
+        )
+        self.client.post(reverse('jad_submit_aa', args=[peng_aa.id]))
+        self.assertTrue(Notifikasi.objects.filter(penerima=admin_u, kategori='AA_DIAJUKAN').exists())
+        self.assertTrue(Notifikasi.objects.filter(penerima=self.user_penilai, kategori='AA_DIAJUKAN').exists())
+
+        peng_aa.delete()
+        self.assertFalse(Notifikasi.objects.filter(kategori='AA_DIAJUKAN').exists())
+
+        # 5. Fitur Hapus Notifikasi (1 item & Hapus Semua) untuk semua akun: Dosen, Validator/Asesor, & Admin
+        n_d1 = Notifikasi.objects.create(penerima=self.user_tp, judul='Notif Dosen 1', tautan='/dashboard/')
+        n_d2 = Notifikasi.objects.create(penerima=self.user_tp, judul='Notif Dosen 2', tautan='/dashboard/')
+        n_p1 = Notifikasi.objects.create(penerima=self.user_penilai, judul='Notif Penilai 1', tautan='/jad/panel-aa/')
+        n_a1 = Notifikasi.objects.create(penerima=admin_u, judul='Notif Admin 1', tautan='/admin/')
+        n_a2 = Notifikasi.objects.create(penerima=admin_u, judul='Notif Admin 2', tautan='/admin/')
+
+        # Dosen hapus 1 notifikasi lalu hapus semua (tidak memengaruhi akun lain)
+        self.client.force_login(self.user_tp)
+        self.client.post(reverse('hapus_notifikasi', args=[n_d1.id]), {'next': '/dashboard/'})
+        self.assertFalse(Notifikasi.objects.filter(pk=n_d1.id).exists())
+        self.assertTrue(Notifikasi.objects.filter(pk=n_d2.id).exists())
+        self.client.post(reverse('hapus_semua_notifikasi'), {'next': '/dashboard/'})
+        self.assertEqual(Notifikasi.objects.filter(penerima=self.user_tp).count(), 0)
+        self.assertTrue(Notifikasi.objects.filter(pk=n_p1.id).exists())
+
+        # Validator/Asesor hapus semua notifikasinya
+        self.client.force_login(self.user_penilai)
+        self.client.post(reverse('hapus_semua_notifikasi'), {'next': '/jad/panel-aa/'})
+        self.assertEqual(Notifikasi.objects.filter(penerima=self.user_penilai).count(), 0)
+
+        # Admin hapus 1 notifikasi lalu hapus semua di konteks /admin/
+        self.client.post('/admin/login/', {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'})
+        self.client.post(reverse('admin_hapus_notifikasi', args=[n_a1.id]), {'next': '/admin/'})
+        self.assertFalse(Notifikasi.objects.filter(pk=n_a1.id).exists())
+        self.assertTrue(Notifikasi.objects.filter(pk=n_a2.id).exists())
+        self.client.post(reverse('admin_hapus_semua_notifikasi'), {'next': '/admin/'})
+        self.assertEqual(Notifikasi.objects.filter(penerima=admin_u).count(), 0)
+
 
 
 

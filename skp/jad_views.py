@@ -262,29 +262,29 @@ def jad_create_or_edit(request, pengajuan_id=None):
                 and (not was_lengkap or new_admin_snapshot != old_admin_snapshot)
             )
 
-            if is_new and not is_admin_user and obj.jalur == 'LEKTOR_KE_ATAS':
+            if is_new and not is_admin_user:
                 riwayat = list(obj.riwayat_proses or [])
                 riwayat.append({
                     'waktu': now_str,
                     'oleh': actor_name,
                     'status': 'Menunggu Admin',
-                    'catatan': 'Usulan disimpan dosen. Menunggu pengisian Tanggal Dokumen & Nomor Surat oleh Admin.',
+                    'catatan': 'Draft berkas disimpan dosen. Menunggu pengisian Tanggal Dokumen & Nomor Surat oleh Admin.',
                 })
                 obj.riwayat_proses = riwayat
                 obj.save(update_fields=['riwayat_proses', 'updated_at'])
                 kirim_notifikasi(
                     get_admin_users(),
                     kategori='JAD_BARU',
-                    judul=f'Pengajuan JAD Baru: {target_dosen.nama_lengkap}',
+                    judul=f'Draft Berkas JAD Baru: {target_dosen.nama_lengkap}',
                     pesan=(
-                        f'Usulan {obj.jabatan_asal or "-"} → {obj.jabatan_tujuan} '
+                        f'Draft 6 berkas {obj.jabatan_asal or "-"} → {obj.jabatan_tujuan} '
                         f'({obj.bidang_ilmu}). Silakan lengkapi Tanggal Dokumen & Nomor Surat.'
                     ),
                     tautan=f'/admin/jad/{obj.id}/',
                 )
                 messages.success(
                     request,
-                    'Pengajuan JAD berhasil disimpan dan notifikasi telah dikirim ke Admin. '
+                    'Draft berkas JAD berhasil disimpan dan notifikasi telah dikirim ke Admin. '
                     '6 berkas Word akan otomatis terbuka setelah Admin melengkapi Tanggal Dokumen & Nomor Surat.',
                 )
             elif admin_berkas_diperbarui:

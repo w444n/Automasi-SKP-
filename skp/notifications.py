@@ -63,3 +63,37 @@ def kirim_notifikasi(users, kategori, judul, pesan='', tautan=''):
         return 0
     Notifikasi.objects.bulk_create(objs)
     return len(objs)
+
+
+def hapus_notifikasi_pengajuan_jad(pengajuan_id):
+    """Menghapus otomatis seluruh notifikasi di semua akun yang merujuk ke suatu PengajuanJAD."""
+    if not pengajuan_id:
+        return 0
+    deleted, _ = Notifikasi.objects.filter(
+        Q(tautan__startswith=f'/jad/{pengajuan_id}/')
+        | Q(tautan__startswith=f'/admin/jad/{pengajuan_id}/')
+        | Q(tautan__startswith=f'/jad/panel-aa/{pengajuan_id}/')
+    ).delete()
+    return deleted
+
+
+def hapus_notifikasi_periode_skp(periode_id):
+    """Menghapus otomatis seluruh notifikasi di semua akun yang merujuk ke suatu PeriodeSKP."""
+    if not periode_id:
+        return 0
+    deleted, _ = Notifikasi.objects.filter(
+        Q(tautan__startswith=f'/periode/{periode_id}/')
+        | Q(tautan__startswith=f'/admin/skp/periodeskp/{periode_id}/')
+    ).delete()
+    return deleted
+
+
+def hapus_notifikasi_dokumen_skp(dokumen_id):
+    """Menghapus otomatis seluruh notifikasi yang merujuk ke suatu DokumenSKP."""
+    if not dokumen_id:
+        return 0
+    deleted, _ = Notifikasi.objects.filter(
+        Q(tautan__startswith=f'/admin/skp/dokumenskp/{dokumen_id}/')
+        | Q(tautan__startswith=f'/dokumen/{dokumen_id}/')
+    ).delete()
+    return deleted

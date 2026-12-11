@@ -33,6 +33,7 @@ from .forms import (
     LoginDosenForm,
     ProfilDosenForm,
 )
+from .notifications import get_admin_users, kirim_notifikasi
 from .middleware import ADMIN_SESSION_COOKIE_NAME
 from .models import (
     ArsipDokumenDosen,
@@ -904,7 +905,16 @@ def generate_skp(request, periode_id):
     filename = f'SKP_{safe_name}_{periode.tahun}.docx'
 
     # Simpan metadata riwayat saja (0 byte storage — Word dibuat langsung on-the-fly di memori)
-    DokumenSKP.objects.create(dosen=dosen, periode=periode, nama_file=filename)
+    dokumen = DokumenSKP.objects.create(dosen=dosen, periode=periode, nama_file=filename)
+
+    # Notifikasi pembuatan dokumen SKP khusus hanya ke Admin (tidak ke akun Validator/Asesor)
+    kirim_notifikasi(
+        get_admin_users(),
+        kategori='SKP_PERIODE',
+        judul=f'Dokumen SKP Dibuat: {dosen.nama_lengkap}',
+        pesan=f'Dosen {dosen.nama_lengkap} telah membuat dokumen {periode.nama_periode} ({filename}).',
+        tautan=f'/admin/skp/dokumenskp/{dokumen.id}/change/',
+    )
 
     response = HttpResponse(
         output.getvalue(),
@@ -1136,3 +1146,36 @@ def baca_semua_notifikasi(request):
         parsed = urlsplit(next_url)
         next_url = parsed.path + (f'?{parsed.query}' if parsed.query else '')
     return _safe_notif_redirect(next_url, fallback)
+
+
+def _extract_next_notif_url(request):
+    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or ''
+    if next_url.startswith('http://') or next_url.startswith('https://'):
+        from urllib.parse import urlsplit
+        parsed = urlsplit(next_url)
+        next_url = parsed.path + (f'?{parsed.query}' if parsed.query else '')
+    return next_url
+
+
+@require_POST
+def hapus_notifikasi(request, notif_id):
+    """Menghapus satu notifikasi milik akun yang sedang login (berlaku untuk semua akun)."""
+    is_admin_ctx = request.path.startswith('/admin/')
+    if not request.user.is_authenticated:
+        return redirect('admin:login' if is_admin_ctx else 'login')
+
+    Notifikasi.objects.filter(pk=notif_id, penerima=request.user).delete()
+    fallback = 'admin:index' if is_admin_ctx else 'dashboard'
+    return _safe_notif_redirect(_extract_next_notif_url(request), fallback)
+
+
+@require_POST
+def hapus_semua_notifikasi(request):
+    """Menghapus seluruh notifikasi milik akun yang sedang login (berlaku untuk semua akun)."""
+    is_admin_ctx = request.path.startswith('/admin/')
+    if not request.user.is_authenticated:
+        return redirect('admin:login' if is_admin_ctx else 'login')
+
+    Notifikasi.objects.filter(penerima=request.user).delete()
+    fallback = 'admin:index' if is_admin_ctx else 'dashboard'
+    return _safe_notif_redirect(_extract_next_notif_url(request), fallback)

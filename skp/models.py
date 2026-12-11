@@ -1445,3 +1445,32 @@ class ArsipDokumenDosen(models.Model):
 
     def __str__(self):
         return f"{self.get_kategori_display()} - {self.judul} ({self.dosen.nama_lengkap})"
+
+
+# ==========================================
+# SIGNALS: AUTO-HAPUS NOTIFIKASI SAAT DATA DIHAPUS
+# ==========================================
+
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+
+
+@receiver(post_delete, sender=PengajuanJAD)
+def _cleanup_notifikasi_pengajuan_jad(sender, instance, **kwargs):
+    from .notifications import hapus_notifikasi_pengajuan_jad
+
+    hapus_notifikasi_pengajuan_jad(instance.pk)
+
+
+@receiver(post_delete, sender=PeriodeSKP)
+def _cleanup_notifikasi_periode_skp(sender, instance, **kwargs):
+    from .notifications import hapus_notifikasi_periode_skp
+
+    hapus_notifikasi_periode_skp(instance.pk)
+
+
+@receiver(post_delete, sender=DokumenSKP)
+def _cleanup_notifikasi_dokumen_skp(sender, instance, **kwargs):
+    from .notifications import hapus_notifikasi_dokumen_skp
+
+    hapus_notifikasi_dokumen_skp(instance.pk)
