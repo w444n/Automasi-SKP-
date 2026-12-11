@@ -792,10 +792,13 @@ def unduh_arsip_dokumen(request, arsip_id):
         raise Http404('File arsip dokumen tidak ditemukan di penyimpanan.') from exc
 
     download_name = arsip.nama_file or Path(arsip.file_dokumen.name).name
+    import mimetypes
+    ctype, _ = mimetypes.guess_type(download_name)
     return FileResponse(
         file_obj,
         as_attachment=True,
         filename=download_name,
+        content_type=ctype or 'application/octet-stream',
     )
 
 

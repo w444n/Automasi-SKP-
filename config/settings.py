@@ -197,7 +197,7 @@ _USE_CLOUDINARY = all(
 STORAGES = {
     'default': {
         'BACKEND': (
-            'cloudinary_storage.storage.RawMediaCloudinaryStorage'
+            'skp.storage.SafeRawMediaCloudinaryStorage'
             if _USE_CLOUDINARY
             else 'django.core.files.storage.FileSystemStorage'
         ),

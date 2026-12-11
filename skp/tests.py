@@ -2008,6 +2008,31 @@ class JADEcosystemTests(TestCase):
         self.assertRedirects(r_del, reverse('riwayat_dokumen'))
         self.assertFalse(ArsipDokumenDosen.objects.filter(pk=dok_sk.id).exists())
 
+    def test_safe_cloudinary_storage_fallback_signed_url_untuk_pdf_401(self):
+        from unittest.mock import MagicMock, patch
+        import cloudinary
+        from skp.storage import SafeRawMediaCloudinaryStorage
+
+        cloudinary.config(cloud_name='demo_cloud', api_key='123456', api_secret='secret_key', secure=True)
+        storage = SafeRawMediaCloudinaryStorage()
+
+        resp_401 = MagicMock(status_code=401, content=b'Unauthorized')
+        resp_200 = MagicMock(status_code=200, content=b'%PDF-1.4 signed pdf ok')
+
+        calls = []
+
+        def fake_get(url, timeout=20):
+            calls.append(url)
+            if 'api.cloudinary.com' in url and 'download' in url:
+                return resp_200
+            return resp_401
+
+        with patch('skp.storage.requests.get', side_effect=fake_get):
+            f = storage._open('media/arsip_dokumen/2026/SK_Asisten_Ahli_o8xw9c.pdf', 'rb')
+            self.assertEqual(f.read(), b'%PDF-1.4 signed pdf ok')
+            self.assertGreaterEqual(len(calls), 2)
+            self.assertTrue(any('api.cloudinary.com' in u and 'signature=' in u for u in calls))
+
 
 
 
