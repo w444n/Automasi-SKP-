@@ -48,7 +48,34 @@
     </div>
 </div>
 
-<form method="post" enctype="multipart/form-data" novalidate>
+<!-- Dokumen Pengajuan Dosen (7 Link Google Drive: 6 Draft JAD + SKP) -->
+<div class="card card-skp p-4 bg-white mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <div class="section-label mb-1">Dokumen Pengajuan Dosen (6 Draft JAD + SKP · Link Google Drive)</div>
+            <div class="small text-muted">Klik masing-masing tautan Google Drive untuk memverifikasi kelengkapan berkas usulan Asisten Ahli.</div>
+        </div>
+        <span class="badge {% if pengajuan.aa_dokumen_drive_lengkap %}bg-success{% else %}bg-warning text-dark{% endif %} px-3 py-2">
+            {{ pengajuan.aa_dokumen_drive_terisi_count }} / 7 Terisi
+        </span>
+    </div>
+    <div class="row g-2">
+        {% for item in pengajuan.aa_dokumen_drive_list %}
+            <div class="col-md-6">
+                <div class="border rounded-3 px-3 py-2 d-flex justify-content-between align-items-center gap-2 h-100">
+                    <span class="small fw-medium">{{ item.label }}</span>
+                    {% if item.terisi %}
+                        <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm text-nowrap">Buka Drive ↗</a>
+                    {% else %}
+                        <span class="small text-muted">Belum diisi</span>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<form method="post" novalidate>
     {% csrf_token %}
 
     {% if form.errors or pak_formset.errors or konv_formset.errors %}
@@ -211,21 +238,24 @@
             <div class="col-12">
                 <div class="border rounded-3 p-3 bg-light">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                        <label class="form-label small fw-semibold mb-0 text-dark" for="{{ form.file_sk_aa_pdf.id_for_label }}">
-                            <i class="bi bi-file-earmark-pdf-fill ic-pdf me-1"></i>Upload SK Asisten Ahli (PDF, Maks. 10 MB · Khusus Admin)
+                        <label class="form-label small fw-semibold mb-0 text-dark" for="{{ form.link_drive_sk_aa.id_for_label }}">
+                            <i class="bi bi-link-45deg me-1"></i>Link Google Drive SK Asisten Ahli (Khusus Admin)
                         </label>
-                        {% if pengajuan.file_sk_aa_pdf %}
+                        {% if pengajuan.sk_aa_link_tersedia %}
+                            <a href="{{ pengajuan.link_drive_sk_aa }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm">
+                                <i class="bi bi-box-arrow-up-right me-1"></i>Buka Link SK Saat Ini
+                            </a>
+                        {% elif pengajuan.file_sk_aa_pdf %}
                             <a href="{% if is_admin_ctx %}{% url 'admin_jad_unduh_sk_aa_pdf' pengajuan.id %}{% else %}{% url 'jad_unduh_sk_aa_pdf' pengajuan.id %}{% endif %}" class="btn btn-outline-danger btn-sm" download>
-                                <i class="bi bi-file-earmark-pdf-fill me-1"></i>Unduh SK PDF Saat Ini
+                                Unduh SK PDF Lama
                             </a>
                         {% endif %}
                     </div>
-                    {{ form.file_sk_aa_pdf }}
-                    {% for e in form.file_sk_aa_pdf.errors %}
+                    {{ form.link_drive_sk_aa }}
+                    {% for e in form.link_drive_sk_aa.errors %}
                         <div class="text-danger small mt-1">{{ e }}</div>
                     {% endfor %}
-                    <div id="skPdfClientError" class="text-danger small mt-1 d-none"></div>
-                    <div class="form-text small">Format PDF (maksimal 10 MB). Otomatis tampil untuk diunduh dosen setelah status diubah ke <strong>SK Terbit</strong>.</div>
+                    <div class="form-text small">Tempel tautan Google Drive SK Asisten Ahli resmi. Otomatis tampil di halaman dosen setelah status diubah ke <strong>SK Terbit</strong>.</div>
                 </div>
             </div>
             {% endif %}
@@ -344,28 +374,6 @@
         }
         if (e.target.type === 'checkbox') recalcLive();
     });
-
-    const skPdfInput = document.getElementById('id_file_sk_aa_pdf');
-    const skPdfErr = document.getElementById('skPdfClientError');
-    if (skPdfInput && skPdfErr) {
-        skPdfInput.addEventListener('change', function () {
-            skPdfErr.classList.add('d-none');
-            skPdfErr.textContent = '';
-            const f = skPdfInput.files && skPdfInput.files[0];
-            if (!f) return;
-            if (!f.name.toLowerCase().endsWith('.pdf')) {
-                skPdfErr.textContent = 'File harus berformat PDF (.pdf).';
-                skPdfErr.classList.remove('d-none');
-                skPdfInput.value = '';
-                return;
-            }
-            if (f.size > 10 * 1024 * 1024) {
-                skPdfErr.textContent = 'Ukuran file melebihi batas maksimal 10 MB.';
-                skPdfErr.classList.remove('d-none');
-                skPdfInput.value = '';
-            }
-        });
-    }
 })();
 </script>
 {% endblock %}

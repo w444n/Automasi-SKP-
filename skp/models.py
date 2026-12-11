@@ -72,6 +72,21 @@ class Dosen(models.Model):
         validators=[validate_foto_profil],
         verbose_name='Foto Profil',
     )
+    foto_profil_data = models.BinaryField(
+        blank=True,
+        null=True,
+        editable=False,
+    )
+    foto_profil_mime = models.CharField(
+        max_length=50,
+        blank=True,
+        default='',
+    )
+    foto_profil_nama = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+    )
 
     nip = models.CharField(
         max_length=50,
@@ -435,6 +450,18 @@ class Dosen(models.Model):
         if to_create:
             PeriodeSKP.objects.bulk_create(to_create, ignore_conflicts=True)
 
+    @property
+    def has_foto_profil(self):
+        return bool(self.foto_profil_data or self.foto_profil)
+
+    @property
+    def foto_profil_version(self):
+        if self.foto_profil_nama:
+            return self.foto_profil_nama
+        if self.foto_profil:
+            return self.foto_profil.name
+        return ''
+
 
 def buat_periode_skp(dosen):
     """Helper kompatibilitas untuk memicu pembuatan periode SKP otomatis."""
@@ -622,6 +649,12 @@ class KegiatanDosen(models.Model):
         null=True,
         verbose_name='File Bukti Dukung (Opsional)',
     )
+    link_drive_bukti = models.URLField(
+        max_length=1000,
+        blank=True,
+        default='',
+        verbose_name='Link Google Drive Bukti Dukung (Opsional)',
+    )
 
     detail_tambahan = models.JSONField(default=dict, blank=True)
     tanggal_kegiatan = models.DateField(blank=True, null=True)
@@ -791,7 +824,7 @@ class DokumenSKP(models.Model):
     )
 
     nama_file = models.CharField(max_length=255)
-    file_dokumen = models.FileField(upload_to='dokumen_skp/%Y/')
+    file_dokumen = models.FileField(upload_to='dokumen_skp/%Y/', blank=True, null=True)
     dibuat_pada = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -897,6 +930,55 @@ class PengajuanJAD(models.Model):
         null=True,
         verbose_name='Berkas Pendukung (Opsional)',
     )
+    link_drive_berkas_pendukung = models.URLField(
+        max_length=1000,
+        blank=True,
+        default='',
+        verbose_name='Link Google Drive Berkas Pendukung (Opsional)',
+    )
+    # 7 Dokumen Pengajuan Khusus Jalur Asisten Ahli (6 Draft JAD + SKP via Link Google Drive)
+    link_drive_ba_komite = models.URLField(
+        max_length=1000,
+        blank=True,
+        default='',
+        verbose_name='Link Drive BA Persetujuan Tim Komite Integritas Akademik',
+    )
+    link_drive_pakta_keabsahan = models.URLField(
+        max_length=1000,
+        blank=True,
+        default='',
+        verbose_name='Link Drive Pakta Integritas Keabsahan Karya Ilmiah',
+    )
+    link_drive_pakta_validasi = models.URLField(
+        max_length=1000,
+        blank=True,
+        default='',
+        verbose_name='Link Drive Pakta Integritas Pengesahan Validasi Karya Ilmiah',
+    )
+    link_drive_ba_senat = models.URLField(
+        max_length=1000,
+        blank=True,
+        default='',
+        verbose_name='Link Drive BA Persetujuan Senat Universitas',
+    )
+    link_drive_surat_pengantar = models.URLField(
+        max_length=1000,
+        blank=True,
+        default='',
+        verbose_name='Link Drive Surat Pengantar Pengusulan Jafung',
+    )
+    link_drive_pernyataan_pimpinan = models.URLField(
+        max_length=1000,
+        blank=True,
+        default='',
+        verbose_name='Link Drive Surat Pernyataan Pimpinan Perguruan Tinggi',
+    )
+    link_drive_skp = models.URLField(
+        max_length=1000,
+        blank=True,
+        default='',
+        verbose_name='Link Drive Dokumen SKP (Sasaran Kinerja Pegawai)',
+    )
     diproses_oleh = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -945,10 +1027,26 @@ class PengajuanJAD(models.Model):
         validators=[validate_sk_aa_pdf],
         verbose_name='File SK Asisten Ahli (PDF, Maks. 10 MB)',
     )
+    link_drive_sk_aa = models.URLField(
+        max_length=1000,
+        blank=True,
+        default='',
+        verbose_name='Link Google Drive SK Asisten Ahli',
+    )
     riwayat_proses = models.JSONField(default=list, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    AA_DOKUMEN_DRIVE_FIELDS = (
+        ('link_drive_ba_komite', '1. BA Persetujuan Tim Komite Integritas Akademik'),
+        ('link_drive_pakta_keabsahan', '2. Pakta Integritas Keabsahan Karya Ilmiah'),
+        ('link_drive_pakta_validasi', '3. Pakta Integritas Pengesahan Validasi Karya Ilmiah'),
+        ('link_drive_ba_senat', '4. BA Persetujuan Senat Universitas'),
+        ('link_drive_surat_pengantar', '5. Surat Pengantar Pengusulan Jafung'),
+        ('link_drive_pernyataan_pimpinan', '6. Surat Pernyataan Pimpinan Perguruan Tinggi'),
+        ('link_drive_skp', '7. Dokumen SKP (Sasaran Kinerja Pegawai)'),
+    )
 
     ADMIN_TANGGAL_FIELDS = (
         'tanggal_ba_komite',
@@ -972,6 +1070,43 @@ class PengajuanJAD(models.Model):
         has_tgl = any(getattr(self, f, None) for f in self.ADMIN_TANGGAL_FIELDS)
         has_no = any((getattr(self, f, '') or '').strip() for f in self.ADMIN_NOMOR_FIELDS)
         return has_tgl and has_no
+
+    @property
+    def aa_dokumen_drive_list(self):
+        items = []
+        for field_name, label in self.AA_DOKUMEN_DRIVE_FIELDS:
+            url = (getattr(self, field_name, '') or '').strip()
+            items.append({
+                'field': field_name,
+                'label': label,
+                'url': url,
+                'terisi': bool(url),
+            })
+        return items
+
+    @property
+    def aa_dokumen_drive_terisi_count(self):
+        return sum(1 for item in self.aa_dokumen_drive_list if item['terisi'])
+
+    @property
+    def aa_dokumen_drive_lengkap(self):
+        return self.aa_dokumen_drive_terisi_count == len(self.AA_DOKUMEN_DRIVE_FIELDS)
+
+    @property
+    def aa_dokumen_drive_kurang(self):
+        return [item['label'] for item in self.aa_dokumen_drive_list if not item['terisi']]
+
+    @property
+    def sk_aa_link_tersedia(self):
+        return bool((self.link_drive_sk_aa or '').strip())
+
+    @property
+    def sk_aa_bisa_diunduh_user(self):
+        return (
+            self.jalur == 'ASISTEN_AHLI'
+            and self.status == 'SK_TERBIT'
+            and (self.sk_aa_link_tersedia or bool(self.file_sk_aa_pdf))
+        )
 
     class Meta:
         ordering = ['-updated_at', '-id']
@@ -1124,7 +1259,7 @@ class DokumenJAD(models.Model):
     )
     jenis_dokumen = models.CharField(max_length=40, choices=JENIS_CHOICES)
     nama_file = models.CharField(max_length=255)
-    file_dokumen = models.FileField(upload_to='dokumen_jad/%Y/')
+    file_dokumen = models.FileField(upload_to='dokumen_jad/%Y/', blank=True, null=True)
     dibuat_oleh = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -1265,8 +1400,16 @@ class ArsipDokumenDosen(models.Model):
     )
     file_dokumen = models.FileField(
         upload_to='arsip_dokumen/%Y/',
+        blank=True,
+        null=True,
         validators=[validate_arsip_dokumen],
-        verbose_name='File Dokumen (PDF / Gambar / Word, Maks. 10 MB)',
+        verbose_name='File Dokumen (Opsional / Legacy)',
+    )
+    link_drive = models.URLField(
+        max_length=1000,
+        blank=True,
+        default='',
+        verbose_name='Link Google Drive Dokumen',
     )
     nama_file = models.CharField(max_length=255, blank=True, default='')
     diunggah_oleh = models.ForeignKey(

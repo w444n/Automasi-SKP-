@@ -16,6 +16,7 @@ urlpatterns = [
     path('admin/jad/buat/', jad_views.jad_create_or_edit, name='admin_jad_create'),
     path('admin/jad/<int:pengajuan_id>/', jad_views.jad_detail, name='admin_jad_detail'),
     path('admin/jad/<int:pengajuan_id>/edit/', jad_views.jad_create_or_edit, name='admin_jad_edit'),
+    path('admin/jad/<int:pengajuan_id>/dokumen-aa/', jad_views.jad_upload_dokumen_aa, name='admin_jad_upload_dokumen_aa'),
     path('admin/jad/<int:pengajuan_id>/ajukan-aa/', jad_views.jad_submit_aa, name='admin_jad_submit_aa'),
     path('admin/jad/<int:pengajuan_id>/hapus/', jad_views.jad_delete, name='admin_jad_delete'),
     path('admin/jad/<int:pengajuan_id>/nilai-aa/', jad_views.jad_nilai_aa, name='admin_jad_nilai_aa'),

@@ -58,8 +58,6 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.forms',
-    'cloudinary_storage',
-    'cloudinary',
 
     # Aplikasi SKP
     'skp',
@@ -181,26 +179,11 @@ MEDIA_ROOT = BASE_DIR / 'media'
 DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 
-# Cloudinary untuk penyimpanan dokumen dan file media (fallback ke lokal bila env belum diatur)
-CLOUDINARY_STORAGE = {
-    'CLOUD_NAME': os.environ.get('CLOUDINARY_CLOUD_NAME'),
-    'API_KEY': os.environ.get('CLOUDINARY_API_KEY'),
-    'API_SECRET': os.environ.get('CLOUDINARY_API_SECRET'),
-    'SECURE': True,
-}
-
-_USE_CLOUDINARY = all(
-    os.environ.get(key)
-    for key in ('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET')
-)
-
+# Semua dokumen unggahan menggunakan Link Google Drive, Word di-generate on-the-fly,
+# dan foto profil disimpan ringan di database (Neon Tech) tanpa Cloudinary.
 STORAGES = {
     'default': {
-        'BACKEND': (
-            'skp.storage.SafeRawMediaCloudinaryStorage'
-            if _USE_CLOUDINARY
-            else 'django.core.files.storage.FileSystemStorage'
-        ),
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
     },
     'staticfiles': {
         'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',

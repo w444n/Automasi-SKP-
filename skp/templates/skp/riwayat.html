@@ -3,31 +3,31 @@
 {% block title %}Arsip Dokumen · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
 
 {% block content %}
-<!-- Bagian 1: Arsip Dokumen Penting Dosen (SK Jafung, Ijazah, Serdos) — Upload & Unduh -->
 <div class="card card-skp p-4 bg-white mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
-            <h1 class="h4 fw-bold mb-1"><i class="bi bi-folder2-open ic-folder me-2"></i>Arsip Dokumen</h1>
+            <h1 class="h4 fw-bold text-dark mb-1">Arsip Dokumen (Link Google Drive)</h1>
             <div class="small text-muted">
-                Simpan dan unduh dokumen penting Anda: <strong>SK Jabatan Fungsional</strong>, <strong>Ijazah Dosen</strong>, <strong>Sertifikasi Dosen (Serdos)</strong>, dan <strong>Lainnya</strong>.
+                Simpan tautan Google Drive dokumen penting Anda: <strong>SK Jabatan Fungsional</strong>, <strong>Ijazah Dosen</strong>, <strong>Sertifikasi Dosen (Serdos)</strong>, dan <strong>Lainnya</strong>.
             </div>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#collapseUploadArsip" aria-expanded="{% if upload_form.errors %}true{% else %}false{% endif %}">
-                <i class="bi bi-cloud-arrow-up-fill me-1"></i>Upload Dokumen
+                + Tambah Link Dokumen
             </button>
-            <a class="btn btn-outline-primary btn-sm" href="{% url 'jad_list' %}"><i class="bi bi-award-fill ic-award me-1"></i>Pengajuan JAD</a>
-            <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}"><i class="bi bi-arrow-left me-1"></i>Dashboard</a>
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'pembuatan_dokumen' %}">Pembuatan Dokumen</a>
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'jad_list' %}">Pengajuan JAD</a>
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}">Dashboard</a>
         </div>
     </div>
 
-    <!-- Form Upload Dokumen -->
+    <!-- Form Simpan Link Google Drive Dokumen -->
     <div class="collapse {% if upload_form.errors or not arsip_pribadi_list %}show{% endif %} mb-4" id="collapseUploadArsip">
         <div class="border rounded-3 p-3 bg-light">
             <div class="fw-semibold small text-dark mb-3">
-                <i class="bi bi-upload ic-dosen me-1"></i>Unggah Dokumen Baru ke Arsip Dokumen
+                <i class="bi bi-link-45deg me-1"></i>Tambah Tautan Google Drive ke Arsip Dokumen
             </div>
-            <form method="post" enctype="multipart/form-data" novalidate>
+            <form method="post" novalidate>
                 {% csrf_token %}
                 <div class="row g-3">
                     <div class="col-md-4">
@@ -51,14 +51,15 @@
                         {% for err in upload_form.nomor_dokumen.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
                     </div>
                     <div class="col-md-7">
-                        <label for="{{ upload_form.file_dokumen.id_for_label }}" class="form-label small fw-semibold mb-1">{{ upload_form.file_dokumen.label }}</label>
-                        {{ upload_form.file_dokumen }}
-                        {% for err in upload_form.file_dokumen.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                        <label for="{{ upload_form.link_drive.id_for_label }}" class="form-label small fw-semibold mb-1">{{ upload_form.link_drive.label }}</label>
+                        {{ upload_form.link_drive }}
+                        {% for err in upload_form.link_drive.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                        <div class="form-text small">Pastikan izin akses link Google Drive disetel ke <em>Siapa saja yang memiliki link dapat melihat</em>.</div>
                     </div>
                 </div>
                 <div class="mt-3">
                     <button type="submit" class="btn btn-primary btn-sm px-4">
-                        <i class="bi bi-cloud-arrow-up me-1"></i>Simpan &amp; Upload
+                        Simpan Link Dokumen
                     </button>
                 </div>
             </form>
@@ -71,30 +72,30 @@
             Semua ({{ kat_counts.SEMUA }})
         </button>
         <button type="button" class="btn btn-outline-primary btn-sm arsip-kat-btn" data-kat="SK_JAFUNG">
-            <i class="bi bi-award-fill me-1"></i>SK Jabatan Fungsional ({{ kat_counts.SK_JAFUNG }})
+            SK Jabatan Fungsional ({{ kat_counts.SK_JAFUNG }})
         </button>
         <button type="button" class="btn btn-outline-primary btn-sm arsip-kat-btn" data-kat="IJAZAH">
-            <i class="bi bi-mortarboard-fill me-1"></i>Ijazah Dosen ({{ kat_counts.IJAZAH }})
+            Ijazah Dosen ({{ kat_counts.IJAZAH }})
         </button>
         <button type="button" class="btn btn-outline-primary btn-sm arsip-kat-btn" data-kat="SERDOS">
-            <i class="bi bi-patch-check-fill me-1"></i>Sertifikasi Dosen / Serdos ({{ kat_counts.SERDOS }})
+            Sertifikasi Dosen / Serdos ({{ kat_counts.SERDOS }})
         </button>
         <button type="button" class="btn btn-outline-primary btn-sm arsip-kat-btn" data-kat="LAINNYA">
-            <i class="bi bi-file-earmark-text-fill me-1"></i>Lainnya ({{ kat_counts.LAINNYA }})
+            Lainnya ({{ kat_counts.LAINNYA }})
         </button>
     </div>
 
-    <!-- Tabel Dokumen Unggahan -->
+    <!-- Tabel Dokumen Arsip -->
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0" id="arsipPribadiTable">
             <thead>
                 <tr>
                     <th style="width: 50px;">No</th>
-                    <th style="width: 205px;">Kategori</th>
+                    <th style="width: 210px;">Kategori</th>
                     <th>Judul &amp; Nomor Dokumen</th>
                     <th style="width: 85px;">Tahun</th>
-                    <th style="width: 145px;">Diunggah</th>
-                    <th style="width: 175px;">Aksi</th>
+                    <th style="width: 145px;">Disimpan</th>
+                    <th style="width: 190px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -103,13 +104,13 @@
                         <td class="text-center arsip-row-no">{{ forloop.counter }}</td>
                         <td>
                             {% if item.kategori == 'SK_JAFUNG' %}
-                                <span class="badge badge-tambahan"><i class="bi bi-award-fill me-1"></i>SK Jabatan Fungsional</span>
+                                <span class="badge badge-tambahan">SK Jabatan Fungsional</span>
                             {% elif item.kategori == 'IJAZAH' %}
-                                <span class="badge bg-info text-dark"><i class="bi bi-mortarboard-fill me-1"></i>Ijazah Dosen</span>
+                                <span class="badge bg-info text-dark">Ijazah Dosen</span>
                             {% elif item.kategori == 'SERDOS' %}
-                                <span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i>Sertifikasi Dosen (Serdos)</span>
+                                <span class="badge bg-success">Sertifikasi Dosen (Serdos)</span>
                             {% else %}
-                                <span class="badge bg-secondary"><i class="bi bi-file-earmark-text-fill me-1"></i>Lainnya</span>
+                                <span class="badge bg-secondary">Lainnya</span>
                             {% endif %}
                         </td>
                         <td>
@@ -117,17 +118,25 @@
                             {% if item.nomor_dokumen %}
                                 <div class="small text-muted">No: {{ item.nomor_dokumen }}</div>
                             {% endif %}
-                            {% if item.nama_file %}
-                                <div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-paperclip me-1"></i>{{ item.nama_file }}</div>
+                            {% if item.link_drive %}
+                                <div class="text-muted text-truncate" style="font-size: 0.76rem; max-width: 420px;"><i class="bi bi-link-45deg me-1"></i>{{ item.link_drive }}</div>
+                            {% elif item.nama_file %}
+                                <div class="text-muted" style="font-size: 0.76rem;"><i class="bi bi-paperclip me-1"></i>{{ item.nama_file }}</div>
                             {% endif %}
                         </td>
                         <td class="small">{{ item.tahun|default:'-' }}</td>
                         <td class="small text-muted">{{ item.diunggah_pada|date:'d M Y H:i' }}</td>
                         <td>
                             <div class="d-flex flex-wrap gap-1">
-                                <a class="btn btn-outline-primary btn-sm" href="{% url 'unduh_arsip_dokumen' item.id %}" download>
-                                    <i class="bi bi-download me-1"></i>Unduh
-                                </a>
+                                {% if item.link_drive %}
+                                    <a class="btn btn-outline-primary btn-sm" href="{{ item.link_drive }}" target="_blank" rel="noopener noreferrer">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i>Buka Drive
+                                    </a>
+                                {% else %}
+                                    <a class="btn btn-outline-primary btn-sm" href="{% url 'unduh_arsip_dokumen' item.id %}" download>
+                                        <i class="bi bi-download me-1"></i>Unduh
+                                    </a>
+                                {% endif %}
                                 <form method="post" action="{% url 'hapus_arsip_dokumen' item.id %}" class="d-inline" onsubmit="return confirm('Hapus dokumen ini dari Arsip Dokumen?');">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
@@ -137,8 +146,8 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="6" class="text-muted text-center py-4">
-                            Belum ada dokumen yang diunggah. Gunakan formulir di atas untuk mengunggah SK Jabatan Fungsional, Ijazah Dosen, Sertifikasi Dosen (Serdos), atau dokumen penting lainnya.
+                        <td colspan="6" class="text-muted text-center py-4 small">
+                            Belum ada link dokumen tersimpan. Gunakan formulir di atas untuk menyimpan link Google Drive SK Jabatan Fungsional, Ijazah Dosen, Serdos, atau dokumen penting lainnya.
                         </td>
                     </tr>
                 {% endfor %}

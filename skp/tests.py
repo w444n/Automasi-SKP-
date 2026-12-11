@@ -987,6 +987,13 @@ class JADEcosystemTests(TestCase):
             fakultas='Teknik, Komputer, dan Desain',
             prodi='Desain Komunikasi Visual',
             status='DRAFT',
+            link_drive_ba_komite='https://drive.google.com/file/d/ba-komite/view',
+            link_drive_pakta_keabsahan='https://drive.google.com/file/d/pakta-keabsahan/view',
+            link_drive_pakta_validasi='https://drive.google.com/file/d/pakta-validasi/view',
+            link_drive_ba_senat='https://drive.google.com/file/d/ba-senat/view',
+            link_drive_surat_pengantar='https://drive.google.com/file/d/surat-pengantar/view',
+            link_drive_pernyataan_pimpinan='https://drive.google.com/file/d/pernyataan-pimpinan/view',
+            link_drive_skp='https://drive.google.com/file/d/skp-2026/view',
         )
 
         # Dosen mengajukan AA
@@ -1283,20 +1290,20 @@ class JADEcosystemTests(TestCase):
             status='DIAJUKAN',
         )
 
-        # 2. Penilai non-admin TIDAK melihat kolom upload SK AA PDF
+        # 2. Penilai non-admin TIDAK melihat kolom Link Drive SK AA
         self.client.force_login(self.user_penilai)
         r_nilai_penilai = self.client.get(reverse('jad_nilai_aa', args=[pengajuan.id]))
         self.assertEqual(r_nilai_penilai.status_code, 200)
-        self.assertNotContains(r_nilai_penilai, 'name="file_sk_aa_pdf"')
+        self.assertNotContains(r_nilai_penilai, 'name="link_drive_sk_aa"')
 
-        # 3. Admin melihat kolom upload SK AA PDF & validasi format (.pdf) + ukuran (maks 10 MB) bekerja
+        # 3. Admin melihat kolom Link Google Drive SK AA & validasi URL bekerja
         self.client.post(
             '/admin/login/',
             {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'},
         )
         r_nilai_admin = self.client.get(reverse('admin_jad_nilai_aa', args=[pengajuan.id]))
         self.assertEqual(r_nilai_admin.status_code, 200)
-        self.assertContains(r_nilai_admin, 'name="file_sk_aa_pdf"')
+        self.assertContains(r_nilai_admin, 'name="link_drive_sk_aa"')
 
         base_payload = {
             'status': 'DISETUJUI',
@@ -1314,66 +1321,54 @@ class JADEcosystemTests(TestCase):
             'konv-MAX_NUM_FORMS': '1000',
         }
 
-        # File bukan PDF ditolak
-        bad_txt = SimpleUploadedFile('sk_salah.txt', b'bukan pdf', content_type='text/plain')
-        r_bad_ext = self.client.post(
+        # Link tidak valid ditolak
+        r_bad_url = self.client.post(
             reverse('admin_jad_nilai_aa', args=[pengajuan.id]),
-            {**base_payload, 'file_sk_aa_pdf': bad_txt},
+            {**base_payload, 'link_drive_sk_aa': 'bukan-link-valid'},
         )
-        self.assertEqual(r_bad_ext.status_code, 200)
-        self.assertIn('file_sk_aa_pdf', r_bad_ext.context['form'].errors)
+        self.assertEqual(r_bad_url.status_code, 200)
+        self.assertIn('link_drive_sk_aa', r_bad_url.context['form'].errors)
 
-        # File PDF > 10 MB ditolak
-        big_pdf = SimpleUploadedFile('sk_besar.pdf', b'%PDF-1.4' + (b'0' * (10 * 1024 * 1024 + 10)), content_type='application/pdf')
-        r_big = self.client.post(
-            reverse('admin_jad_nilai_aa', args=[pengajuan.id]),
-            {**base_payload, 'file_sk_aa_pdf': big_pdf},
-        )
-        self.assertEqual(r_big.status_code, 200)
-        self.assertIn('file_sk_aa_pdf', r_big.context['form'].errors)
-
-        # Upload PDF valid saat status masih DISETUJUI -> tersimpan, Admin bisa unduh, tapi USER BELUM bisa lihat/unduh
-        valid_pdf = SimpleUploadedFile('sk_resmi.pdf', b'%PDF-1.4 SK Asisten Ahli Valid', content_type='application/pdf')
+        # Simpan Link Google Drive SK AA saat status masih DISETUJUI -> tersimpan, Admin bisa buka, tapi USER BELUM bisa lihat/akses
+        sk_drive_url = 'https://drive.google.com/file/d/SK_AA_RESMI_2026/view'
         r_ok = self.client.post(
             reverse('admin_jad_nilai_aa', args=[pengajuan.id]),
-            {**base_payload, 'file_sk_aa_pdf': valid_pdf},
+            {**base_payload, 'link_drive_sk_aa': sk_drive_url},
         )
         self.assertRedirects(r_ok, reverse('admin_jad_nilai_aa', args=[pengajuan.id]))
         pengajuan.refresh_from_db()
-        self.assertTrue(bool(pengajuan.file_sk_aa_pdf))
+        self.assertEqual(pengajuan.link_drive_sk_aa, sk_drive_url)
 
-        # Admin tetap bisa mengunduh PDF kapan saja
+        # Admin tetap bisa membuka link SK kapan saja
         r_adm_dl = self.client.get(reverse('admin_jad_unduh_sk_aa_pdf', args=[pengajuan.id]))
-        self.assertEqual(r_adm_dl.status_code, 200)
-        self.assertEqual(r_adm_dl['Content-Type'], 'application/pdf')
-        r_adm_dl.close()
+        self.assertEqual(r_adm_dl.status_code, 302)
+        self.assertEqual(r_adm_dl['Location'], sk_drive_url)
 
-        # User (dosen pengusul) BELUM boleh lihat/unduh saat status DISETUJUI
+        # User (dosen pengusul) BELUM boleh lihat/akses saat status DISETUJUI
         self.client.force_login(self.user_tp)
         r_det_before = self.client.get(reverse('jad_detail', args=[pengajuan.id]))
         self.assertEqual(r_det_before.status_code, 200)
-        self.assertNotContains(r_det_before, 'Unduh SK Asisten Ahli (PDF)')
+        self.assertNotContains(r_det_before, 'Buka SK Asisten Ahli (Google Drive)')
         self.assertContains(r_det_before, '1. Draft')
         self.assertContains(r_det_before, '3. Revisi')
         self.assertContains(r_det_before, '5. SK Terbit')
         self.assertEqual(self.client.get(reverse('jad_unduh_sk_aa_pdf', args=[pengajuan.id])).status_code, 404)
 
-        # 4. Setelah status diubah ke SK_TERBIT -> user langsung melihat & bisa mengunduh SK AA PDF
+        # 4. Setelah status diubah ke SK_TERBIT -> user langsung melihat & bisa membuka Link Google Drive SK AA
         pengajuan.status = 'SK_TERBIT'
         pengajuan.save(update_fields=['status'])
 
         r_det_after = self.client.get(reverse('jad_detail', args=[pengajuan.id]))
         self.assertEqual(r_det_after.status_code, 200)
-        self.assertContains(r_det_after, 'Unduh SK Asisten Ahli (PDF)')
+        self.assertContains(r_det_after, 'Buka SK Asisten Ahli (Google Drive)')
+        self.assertContains(r_det_after, sk_drive_url)
 
         r_list_after = self.client.get(reverse('jad_list'))
-        self.assertContains(r_list_after, 'SK PDF')
+        self.assertContains(r_list_after, 'SK AA')
 
         r_usr_dl = self.client.get(reverse('jad_unduh_sk_aa_pdf', args=[pengajuan.id]))
-        self.assertEqual(r_usr_dl.status_code, 200)
-        self.assertEqual(r_usr_dl['Content-Type'], 'application/pdf')
-        self.assertEqual(b''.join(r_usr_dl.streaming_content), b'%PDF-1.4 SK Asisten Ahli Valid')
-        r_usr_dl.close()
+        self.assertEqual(r_usr_dl.status_code, 302)
+        self.assertEqual(r_usr_dl['Location'], sk_drive_url)
 
     def test_kategori_pelaksanaan_pengabdian_dan_penunjang_skp(self):
         from skp.docx_generator import generate_skp_docx
@@ -1718,22 +1713,23 @@ class JADEcosystemTests(TestCase):
         self.assertEqual(r_bad.status_code, 200)
         self.assertIn('foto_profil', r_bad.context['form'].errors)
 
-        # 3. Tambah foto profil valid (PNG 800x800 -> otomatis diperkecil <= 600px)
+        # 3. Tambah foto profil valid (PNG 800x800 -> otomatis diperkecil <= 600px & disimpan ringan di DB Neon Tech)
         r_add = self.client.post(
             reverse('profil_dosen'),
             {'nama_lengkap': self.dosen_lektor.nama_lengkap, 'foto_profil': _make_img((126, 26, 76), 'PNG', 'png')},
         )
         self.assertRedirects(r_add, reverse('profil_dosen'))
         self.dosen_lektor.refresh_from_db()
-        self.assertTrue(bool(self.dosen_lektor.foto_profil))
-        first_name = self.dosen_lektor.foto_profil.name
+        self.assertTrue(self.dosen_lektor.has_foto_profil)
+        self.assertTrue(bool(self.dosen_lektor.foto_profil_data))
+        self.assertFalse(bool(self.dosen_lektor.foto_profil))
+        first_name = self.dosen_lektor.foto_profil_nama
 
         # Endpoint foto mengembalikan 200 image/png & tampil di profil + dashboard
         r_img = self.client.get(reverse('foto_profil_dosen', args=[self.dosen_lektor.id]))
         self.assertEqual(r_img.status_code, 200)
         self.assertEqual(r_img['Content-Type'], 'image/png')
-        img_bytes = b''.join(r_img.streaming_content)
-        r_img.close()
+        img_bytes = r_img.content
         with Image.open(io.BytesIO(img_bytes)) as saved_img:
             self.assertLessEqual(max(saved_img.size), 600)
 
@@ -1750,11 +1746,10 @@ class JADEcosystemTests(TestCase):
         )
         self.assertRedirects(r_edit, reverse('profil_dosen'))
         self.dosen_lektor.refresh_from_db()
-        self.assertNotEqual(self.dosen_lektor.foto_profil.name, first_name)
+        self.assertNotEqual(self.dosen_lektor.foto_profil_nama, first_name)
         r_img2 = self.client.get(reverse('foto_profil_dosen', args=[self.dosen_lektor.id]))
         self.assertEqual(r_img2.status_code, 200)
         self.assertEqual(r_img2['Content-Type'], 'image/jpeg')
-        r_img2.close()
 
         # Dosen lain (non-penilai) tidak bisa mengakses foto profil dosen ini
         self.client.force_login(self.user_tp)
@@ -1765,7 +1760,8 @@ class JADEcosystemTests(TestCase):
         r_del = self.client.post(reverse('profil_dosen'), {'hapus_foto': '1'})
         self.assertRedirects(r_del, reverse('profil_dosen'))
         self.dosen_lektor.refresh_from_db()
-        self.assertFalse(bool(self.dosen_lektor.foto_profil))
+        self.assertFalse(self.dosen_lektor.has_foto_profil)
+        self.assertFalse(bool(self.dosen_lektor.foto_profil_data))
         self.assertEqual(self.client.get(reverse('foto_profil_dosen', args=[self.dosen_lektor.id])).status_code, 404)
         r_after_del = self.client.get(reverse('profil_dosen'))
         self.assertContains(r_after_del, 'Tambah Foto')
@@ -1958,7 +1954,7 @@ class JADEcosystemTests(TestCase):
             self.assertContains(r_u, 'Jadwal Pengusulan JAD Semester Genap 2026')
             self.assertNotContains(r_u, 'Berita Tersembunyi')
 
-        # 3. Arsip Dokumen (Upload, Unduh, Hapus) untuk SK Jafung, Ijazah, Serdos, & Lainnya
+        # 3. Arsip Dokumen (Link Google Drive: Simpan, Buka, Hapus) untuk SK Jafung, Ijazah, Serdos, & Lainnya
         self.client.force_login(self.user_dosen)
         for kat, judul in (
             ('SK_JAFUNG', 'SK Asisten Ahli 2023'),
@@ -1966,7 +1962,6 @@ class JADEcosystemTests(TestCase):
             ('SERDOS', 'Sertifikat Pendidik 2025'),
             ('LAINNYA', 'Sertifikat Kompetensi BNSP'),
         ):
-            pdf = SimpleUploadedFile(f'{kat.lower()}.pdf', b'%PDF-1.4 isi ' + kat.encode(), content_type='application/pdf')
             r_up = self.client.post(
                 reverse('riwayat_dokumen'),
                 {
@@ -1974,7 +1969,7 @@ class JADEcosystemTests(TestCase):
                     'judul': judul,
                     'nomor_dokumen': f'NO-{kat}-01',
                     'tahun': '2025',
-                    'file_dokumen': pdf,
+                    'link_drive': f'https://drive.google.com/file/d/{kat.lower()}_doc/view',
                 },
             )
             self.assertRedirects(r_up, reverse('riwayat_dokumen'))
@@ -1988,57 +1983,41 @@ class JADEcosystemTests(TestCase):
         self.assertContains(r_arsip_page, 'Lainnya')
         self.assertContains(r_arsip_page, 'Sertifikat Kompetensi BNSP')
         self.assertContains(r_arsip_page, 'SK Asisten Ahli 2023')
-        self.assertNotContains(r_arsip_page, 'Arsip Berkas Pengajuan JAD (Word)')
-        self.assertNotContains(r_arsip_page, 'Arsip Dokumen SKP (Word)')
+        self.assertContains(r_arsip_page, 'Buka Drive')
 
         dok_sk = ArsipDokumenDosen.objects.get(dosen=self.dosen_lektor, kategori='SK_JAFUNG')
         r_dl_owner = self.client.get(reverse('unduh_arsip_dokumen', args=[dok_sk.id]))
-        self.assertEqual(r_dl_owner.status_code, 200)
-        self.assertEqual(b''.join(r_dl_owner.streaming_content), b'%PDF-1.4 isi SK_JAFUNG')
-        r_dl_owner.close()
+        self.assertEqual(r_dl_owner.status_code, 302)
+        self.assertEqual(r_dl_owner['Location'], 'https://drive.google.com/file/d/sk_jafung_doc/view')
 
-        # Dosen lain tidak bisa mengunduh dokumen milik dosen ini
+        # Dosen lain tidak bisa mengakses dokumen milik dosen ini
         self.client.force_login(self.user_tp)
         self.assertEqual(self.client.get(reverse('unduh_arsip_dokumen', args=[dok_sk.id])).status_code, 404)
 
-        # Admin bisa lihat daftar Arsip Dokumen & mengunduh file milik dosen
+        # Admin bisa lihat daftar Arsip Dokumen & membuka link Drive milik dosen
         r_adm_list = self.client.get(reverse('admin:skp_arsipdokumendosen_changelist'))
         self.assertEqual(r_adm_list.status_code, 200)
         self.assertContains(r_adm_list, 'SK Asisten Ahli 2023')
+        self.assertContains(r_adm_list, 'Buka Drive')
         r_dl_adm = self.client.get(reverse('admin_unduh_arsip_dokumen', args=[dok_sk.id]))
-        self.assertEqual(r_dl_adm.status_code, 200)
-        r_dl_adm.close()
+        self.assertEqual(r_dl_adm.status_code, 302)
+        self.assertEqual(r_dl_adm['Location'], 'https://drive.google.com/file/d/sk_jafung_doc/view')
 
-        # Dosen pemilik bisa menghapus dokumen yang diunggah
+        # Dosen pemilik bisa menghapus dokumen yang disimpan
         self.client.force_login(self.user_dosen)
         r_del = self.client.post(reverse('hapus_arsip_dokumen', args=[dok_sk.id]))
         self.assertRedirects(r_del, reverse('riwayat_dokumen'))
         self.assertFalse(ArsipDokumenDosen.objects.filter(pk=dok_sk.id).exists())
 
-    def test_safe_cloudinary_storage_fallback_signed_url_untuk_pdf_401(self):
-        from unittest.mock import MagicMock, patch
-        import cloudinary
-        from skp.storage import SafeRawMediaCloudinaryStorage
+    def test_sistem_bebas_cloudinary_menggunakan_neon_dan_link_drive(self):
+        from django.conf import settings as dj_settings
 
-        cloudinary.config(cloud_name='demo_cloud', api_key='123456', api_secret='secret_key', secure=True)
-        storage = SafeRawMediaCloudinaryStorage()
-
-        resp_401 = MagicMock(status_code=401, content=b'Unauthorized')
-        resp_200 = MagicMock(status_code=200, content=b'%PDF-1.4 signed pdf ok')
-
-        calls = []
-
-        def fake_get(url, timeout=20):
-            calls.append(url)
-            if 'api.cloudinary.com' in url and 'download' in url:
-                return resp_200
-            return resp_401
-
-        with patch('skp.storage.requests.get', side_effect=fake_get):
-            f = storage._open('media/arsip_dokumen/2026/SK_Asisten_Ahli_o8xw9c.pdf', 'rb')
-            self.assertEqual(f.read(), b'%PDF-1.4 signed pdf ok')
-            self.assertGreaterEqual(len(calls), 2)
-            self.assertTrue(any('api.cloudinary.com' in u and 'signature=' in u for u in calls))
+        self.assertNotIn('cloudinary', dj_settings.INSTALLED_APPS)
+        self.assertNotIn('cloudinary_storage', dj_settings.INSTALLED_APPS)
+        self.assertEqual(
+            dj_settings.STORAGES['default']['BACKEND'],
+            'django.core.files.storage.FileSystemStorage',
+        )
 
     def test_aturan_dosen_tetap_tidak_tetap_nonaktif_dan_otomasi_admin(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
@@ -2237,6 +2216,106 @@ class JADEcosystemTests(TestCase):
         self.assertTrue(u_yuswan.check_password('SecretYuswan#2'))
         self.assertTrue(self.user_dosen.check_password(DEFAULT_DOSEN_PASSWORD))
         self.assertTrue(self.dosen_lektor.wajib_ganti_password)
+
+    def test_pembuatan_dokumen_terpisah_dan_7_link_drive_wajib_pengajuan_aa(self):
+        from skp.models import DokumenJAD, PengajuanJAD
+
+        # 1. Halaman Pembuatan Dokumen menyatukan 2 kelompok terpisah (6 Berkas Draft JAD & SKP) untuk semua dosen
+        self.client.force_login(self.user_tp)
+        r_doc_jad = self.client.get(reverse('pembuatan_dokumen'))
+        self.assertEqual(r_doc_jad.status_code, 200)
+        self.assertContains(r_doc_jad, 'Pembuatan Dokumen')
+        self.assertContains(r_doc_jad, 'Kelompok 1: Pembuatan 6 Berkas Draft JAD')
+        self.assertContains(r_doc_jad, 'Kelompok 2: Pembuatan SKP')
+
+        r_doc_skp = self.client.get(reverse('pembuatan_dokumen') + '?tab=skp')
+        self.assertEqual(r_doc_skp.status_code, 200)
+        self.assertContains(r_doc_skp, 'Pembuatan SKP (Sasaran Kinerja Pegawai)')
+
+        # 2. Pengajuan AA: tidak boleh diajukan sebelum semua 7 Link Google Drive (6 Draft + SKP) lengkap
+        peng_aa = PengajuanJAD.objects.create(
+            dosen=self.dosen_tp,
+            jalur='ASISTEN_AHLI',
+            jabatan_asal='Tenaga Pengajar',
+            jabatan_tujuan='Asisten Ahli',
+            bidang_ilmu='Desain Komunikasi Visual',
+            status='DRAFT',
+        )
+
+        # Simpan bertahap baru 2 dari 7 link
+        r_part = self.client.post(
+            reverse('jad_upload_dokumen_aa', args=[peng_aa.id]),
+            {
+                'link_drive_ba_komite': 'https://drive.google.com/file/d/aa1/view',
+                'link_drive_skp': 'https://drive.google.com/file/d/aa7/view',
+            },
+        )
+        self.assertRedirects(r_part, reverse('jad_detail', args=[peng_aa.id]))
+        peng_aa.refresh_from_db()
+        self.assertEqual(peng_aa.aa_dokumen_drive_terisi_count, 2)
+        self.assertFalse(peng_aa.aa_dokumen_drive_lengkap)
+
+        # Coba klik Ajukan Sekarang saat baru 2/7 -> ditolak, status tetap DRAFT
+        r_sub_fail = self.client.post(reverse('jad_submit_aa', args=[peng_aa.id]), follow=True)
+        peng_aa.refresh_from_db()
+        self.assertEqual(peng_aa.status, 'DRAFT')
+        self.assertContains(r_sub_fail, 'Lengkapi seluruh 7 Link Google Drive')
+
+        # Lengkapi seluruh 7 link Google Drive (6 Draft + SKP)
+        r_full = self.client.post(
+            reverse('jad_upload_dokumen_aa', args=[peng_aa.id]),
+            {
+                'link_drive_ba_komite': 'https://drive.google.com/file/d/aa1/view',
+                'link_drive_pakta_keabsahan': 'https://drive.google.com/file/d/aa2/view',
+                'link_drive_pakta_validasi': 'https://drive.google.com/file/d/aa3/view',
+                'link_drive_ba_senat': 'https://drive.google.com/file/d/aa4/view',
+                'link_drive_surat_pengantar': 'https://drive.google.com/file/d/aa5/view',
+                'link_drive_pernyataan_pimpinan': 'https://drive.google.com/file/d/aa6/view',
+                'link_drive_skp': 'https://drive.google.com/file/d/aa7/view',
+            },
+        )
+        self.assertRedirects(r_full, reverse('jad_detail', args=[peng_aa.id]))
+        peng_aa.refresh_from_db()
+        self.assertTrue(peng_aa.aa_dokumen_drive_lengkap)
+
+        # Sekarang Ajukan Sekarang -> BERHASIL, status menjadi DIAJUKAN
+        r_sub_ok = self.client.post(reverse('jad_submit_aa', args=[peng_aa.id]))
+        self.assertRedirects(r_sub_ok, reverse('jad_detail', args=[peng_aa.id]))
+        peng_aa.refresh_from_db()
+        self.assertEqual(peng_aa.status, 'DIAJUKAN')
+
+        # 3. Tim Penilai AA melihat seluruh 7 Link Google Drive pada halaman Penilaian AA
+        self.client.force_login(self.user_penilai)
+        r_nilai = self.client.get(reverse('jad_nilai_aa', args=[peng_aa.id]))
+        self.assertEqual(r_nilai.status_code, 200)
+        self.assertContains(r_nilai, 'https://drive.google.com/file/d/aa1/view')
+        self.assertContains(r_nilai, 'https://drive.google.com/file/d/aa7/view')
+        self.assertContains(r_nilai, '7 / 7 Terisi')
+
+        # 4. Jalur Lektor ke Atas TIDAK menampilkan form upload 7 dokumen pengajuan AA
+        peng_lektor = PengajuanJAD.objects.create(
+            dosen=self.dosen_lektor,
+            jalur='LEKTOR_KE_ATAS',
+            jabatan_asal='Asisten Ahli',
+            jabatan_tujuan='Lektor',
+            bidang_ilmu='Desain Produk',
+            tanggal_ba_komite=date(2026, 12, 1),
+            nomor_ba_komite='001/BA-K/NPU/XII/2026',
+        )
+        self.client.force_login(self.user_dosen)
+        r_det_lek = self.client.get(reverse('jad_detail', args=[peng_lektor.id]))
+        self.assertEqual(r_det_lek.status_code, 200)
+        self.assertNotContains(r_det_lek, 'Dokumen Pengajuan Asisten Ahli (7 Link Google Drive')
+
+        # 5. Generate Word JAD tidak menyimpan file fisik ke storage (0 byte), namun arsip tetap bisa diunduh on-the-fly
+        r_gen = self.client.post(reverse('jad_generate_doc', args=[peng_lektor.id, 'BA_KOMITE']))
+        self.assertEqual(r_gen.status_code, 200)
+        dok = DokumenJAD.objects.filter(pengajuan=peng_lektor, jenis_dokumen='BA_KOMITE').first()
+        self.assertIsNotNone(dok)
+        self.assertFalse(bool(dok.file_dokumen))
+        r_re = self.client.get(reverse('jad_unduh_arsip', args=[dok.id]))
+        self.assertEqual(r_re.status_code, 200)
+        self.assertEqual(r_re['Content-Type'], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
 
 
 

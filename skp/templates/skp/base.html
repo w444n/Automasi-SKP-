@@ -421,8 +421,8 @@
                                 {% include 'skp/_notif_bell.html' %}
                                 <li class="nav-item dropdown ms-lg-2">
                                     <a class="nav-link dropdown-toggle btn btn-outline-light btn-sm px-3 py-1 d-inline-flex align-items-center gap-2" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" style="color: #FFFFFF; border-color: rgba(255,255,255,0.4);">
-                                        {% if request.user.data_dosen.foto_profil %}
-                                            <img src="{% url 'foto_profil_dosen' request.user.data_dosen.id %}?v={{ request.user.data_dosen.foto_profil.name|urlencode }}" alt="" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(255,255,255,0.85);">
+                                        {% if request.user.data_dosen.has_foto_profil %}
+                                            <img src="{% url 'foto_profil_dosen' request.user.data_dosen.id %}?v={{ request.user.data_dosen.foto_profil_version|urlencode }}" alt="" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(255,255,255,0.85);">
                                         {% else %}
                                             <i class="bi bi-person-circle nav-ic-prof me-0"></i>
                                         {% endif %}
@@ -430,8 +430,8 @@
                                     </a>
                                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2" style="min-width: 245px; border-radius: 10px;">
                                         <li class="px-3 py-2 border-bottom d-flex align-items-center gap-2">
-                                            {% if request.user.data_dosen.foto_profil %}
-                                                <img src="{% url 'foto_profil_dosen' request.user.data_dosen.id %}?v={{ request.user.data_dosen.foto_profil.name|urlencode }}" alt="" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #EADAE2; flex-shrink: 0;">
+                                            {% if request.user.data_dosen.has_foto_profil %}
+                                                <img src="{% url 'foto_profil_dosen' request.user.data_dosen.id %}?v={{ request.user.data_dosen.foto_profil_version|urlencode }}" alt="" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #EADAE2; flex-shrink: 0;">
                                             {% else %}
                                                 <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 36px; height: 36px; background: #FAF5F7; color: #7E1A4C; flex-shrink: 0;"><i class="bi bi-person-fill"></i></span>
                                             {% endif %}
@@ -449,7 +449,10 @@
                                         </li>
                                         {% endif %}
                                         <li>
-                                            <a class="dropdown-item small py-2" href="{% url 'periode_skp' %}"><i class="bi bi-calendar-check ic-calendar me-2"></i>Pembuatan SKP</a>
+                                            <a class="dropdown-item small py-2" href="{% url 'pembuatan_dokumen' %}"><i class="bi bi-file-earmark-word ic-calendar me-2"></i>Pembuatan Dokumen</a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item small py-2" href="{% url 'jad_list' %}"><i class="bi bi-award ic-award me-2"></i>Pengajuan JAD</a>
                                         </li>
                                         <li>
                                             <a class="dropdown-item small py-2" href="{% url 'riwayat_dokumen' %}"><i class="bi bi-folder2-open ic-folder me-2"></i>Arsip Dokumen</a>

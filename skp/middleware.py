@@ -98,6 +98,7 @@ class NoCacheAuthenticatedMiddleware:
     PROTECTED_PREFIXES = (
         '/admin',
         '/dashboard',
+        '/pembuatan-dokumen',
         '/jad',
         '/periode',
         '/kegiatan',

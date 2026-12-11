@@ -106,8 +106,11 @@
                                 <span class="badge {% if item.status == 'SK_TERBIT' %}bg-success{% elif item.status == 'REVISI' %}bg-danger{% elif item.status == 'DISETUJUI' %}bg-info text-dark{% elif item.status == 'DRAFT' %}bg-secondary{% else %}bg-primary{% endif %}">
                                     {{ item.get_status_display }}
                                 </span>
-                                {% if item.file_sk_aa_pdf %}
-                                    <span class="badge bg-light text-success border border-success ms-1">PDF</span>
+                                <span class="badge {% if item.aa_dokumen_drive_lengkap %}bg-light text-success border border-success{% else %}bg-light text-muted border{% endif %} ms-1">
+                                    {{ item.aa_dokumen_drive_terisi_count }}/7 Drive
+                                </span>
+                                {% if item.sk_aa_link_tersedia or item.file_sk_aa_pdf %}
+                                    <span class="badge bg-light text-success border border-success ms-1">SK Drive</span>
                                 {% endif %}
                             {% endif %}
                         </td>

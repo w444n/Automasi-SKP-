@@ -635,14 +635,14 @@ class ArsipDokumenDosenAdmin(admin.ModelAdmin):
     )
     list_filter = ()
     fieldsets = (
-        ('Arsip Dokumen Dosen (SK Jabatan Fungsional / Ijazah / Serdos / Lainnya)', {
+        ('Arsip Dokumen Dosen (SK Jabatan Fungsional / Ijazah / Serdos / Lainnya — Link Google Drive)', {
             'fields': (
                 'dosen',
                 'kategori',
                 'judul',
                 'nomor_dokumen',
                 'tahun',
-                'file_dokumen',
+                'link_drive',
             ),
         }),
     )
@@ -675,14 +675,19 @@ class ArsipDokumenDosenAdmin(admin.ModelAdmin):
             return format_html('<span class="skp-badge skp-badge-success">{}</span>', 'Sertifikasi Dosen (Serdos)')
         return format_html('<span class="skp-badge skp-badge-muted">{}</span>', 'Lainnya')
 
-    @admin.display(description='File')
+    @admin.display(description='Dokumen (Drive)')
     def tombol_unduh(self, obj):
-        if not obj.file_dokumen:
-            return '-'
-        return format_html(
-            '<a class="button" href="/admin/arsip-dokumen/{}/unduh/" download style="padding:4px 10px;font-size:0.78rem;">Unduh</a>',
-            obj.pk,
-        )
+        if obj.link_drive:
+            return format_html(
+                '<a class="button" href="{}" target="_blank" rel="noopener noreferrer" style="padding:4px 10px;font-size:0.78rem;">Buka Drive</a>',
+                obj.link_drive,
+            )
+        if obj.file_dokumen:
+            return format_html(
+                '<a class="button" href="/admin/arsip-dokumen/{}/unduh/" download style="padding:4px 10px;font-size:0.78rem;">Unduh</a>',
+                obj.pk,
+            )
+        return format_html('<span style="color:#9CA3AF;font-size:12px;">{}</span>', '-')
 
 
 @admin.register(Berita)

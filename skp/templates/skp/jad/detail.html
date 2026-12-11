@@ -25,6 +25,9 @@
         </div>
         <div class="d-flex flex-wrap gap-2">
             <a href="{% if is_admin_ctx %}{% url 'admin_jad_edit' pengajuan.id %}{% else %}{% url 'jad_edit' pengajuan.id %}{% endif %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil-square me-1"></i>Edit</a>
+            {% if not is_admin_ctx %}
+                <a href="{% url 'pembuatan_dokumen' %}" class="btn btn-outline-secondary btn-sm">Pembuatan Dokumen</a>
+            {% endif %}
             {% if pengajuan.jalur == 'ASISTEN_AHLI' and is_penilai_aa %}
                 <a href="{% if is_admin_ctx %}{% url 'admin_jad_nilai_aa' pengajuan.id %}{% else %}{% url 'jad_nilai_aa' pengajuan.id %}{% endif %}" class="btn btn-primary btn-sm"><i class="bi bi-clipboard2-check me-1"></i>Nilai &amp; SK AA</a>
             {% endif %}
@@ -42,8 +45,9 @@
                 <span class="step-pill {% if pengajuan.status == 'SK_TERBIT' %}is-current{% endif %}">5. SK Terbit</span>
             </div>
             {% if pengajuan.status == 'DRAFT' or pengajuan.status == 'REVISI' %}
-                <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_submit_aa' pengajuan.id %}{% else %}{% url 'jad_submit_aa' pengajuan.id %}{% endif %}">
+                <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_submit_aa' pengajuan.id %}{% else %}{% url 'jad_submit_aa' pengajuan.id %}{% endif %}" class="d-flex flex-wrap align-items-center gap-2">
                     {% csrf_token %}
+                    <span class="small text-muted">Dokumen: <strong class="{% if pengajuan.aa_dokumen_drive_lengkap %}text-success{% else %}text-danger{% endif %}">{{ pengajuan.aa_dokumen_drive_terisi_count }}/7</strong></span>
                     <button type="submit" class="btn btn-success btn-sm fw-semibold">Ajukan Sekarang →</button>
                 </form>
             {% endif %}
@@ -56,22 +60,89 @@
     {% endif %}
 </div>
 
-<!-- Unduh SK Asisten Ahli Resmi (PDF) — Muncul di Halaman User setelah status SK Terbit -->
+<!-- Akses SK Asisten Ahli Resmi (Google Drive / PDF) — Muncul di Halaman User setelah status SK Terbit -->
 {% if bisa_unduh_sk_pdf_user %}
 <div class="card card-skp p-4 bg-white mb-4 border-success">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-            <span class="badge bg-success mb-1"><i class="bi bi-patch-check-fill me-1"></i>SK Terbit</span>
-            <h2 class="h6 fw-bold mb-1"><i class="bi bi-file-earmark-pdf-fill ic-pdf me-1"></i>Surat Keputusan (SK) Asisten Ahli Resmi (PDF)</h2>
+            <span class="badge bg-success mb-1">SK Terbit</span>
+            <h2 class="h6 fw-bold mb-1">Surat Keputusan (SK) Asisten Ahli Resmi</h2>
             <div class="small text-muted">
                 {% if pengajuan.nomor_sk_rektor %}No. SK: <strong class="text-dark">{{ pengajuan.nomor_sk_rektor }}</strong>{% endif %}
                 {% if pengajuan.tmt_sk_aa %}{% if pengajuan.nomor_sk_rektor %} · {% endif %}TMT: <strong class="text-dark">{{ pengajuan.tmt_sk_aa|date:'d M Y' }}</strong>{% endif %}
             </div>
         </div>
-        <a href="{% if is_admin_ctx %}{% url 'admin_jad_unduh_sk_aa_pdf' pengajuan.id %}{% else %}{% url 'jad_unduh_sk_aa_pdf' pengajuan.id %}{% endif %}" class="btn btn-danger btn-sm px-3 fw-semibold" download>
-            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Unduh SK Asisten Ahli (PDF)
-        </a>
+        {% if pengajuan.sk_aa_link_tersedia %}
+            <a href="{{ pengajuan.link_drive_sk_aa }}" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm px-3 fw-semibold">
+                <i class="bi bi-box-arrow-up-right me-1"></i>Buka SK Asisten Ahli (Google Drive)
+            </a>
+        {% else %}
+            <a href="{% if is_admin_ctx %}{% url 'admin_jad_unduh_sk_aa_pdf' pengajuan.id %}{% else %}{% url 'jad_unduh_sk_aa_pdf' pengajuan.id %}{% endif %}" class="btn btn-danger btn-sm px-3 fw-semibold" download>
+                <i class="bi bi-file-earmark-pdf-fill me-1"></i>Unduh SK Asisten Ahli (PDF)
+            </a>
+        {% endif %}
     </div>
+</div>
+{% endif %}
+
+<!-- Upload 7 Dokumen Pengajuan Khusus Asisten Ahli (6 Draft JAD + SKP via Link Google Drive) -->
+{% if pengajuan.jalur == 'ASISTEN_AHLI' %}
+<div class="card card-skp p-4 bg-white mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="h6 fw-bold text-dark mb-1">Dokumen Pengajuan Asisten Ahli (7 Link Google Drive: 6 Draft + SKP)</h2>
+            <div class="small text-muted">
+                Tempel link Google Drive untuk 6 berkas draft JAD dan SKP yang sudah Anda buat di halaman
+                {% if not is_admin_ctx %}<a href="{% url 'pembuatan_dokumen' %}">Pembuatan Dokumen</a>{% else %}Pembuatan Dokumen{% endif %}.
+                Boleh diisi bertahap saat Draft, namun <strong>wajib lengkap 7/7</strong> sebelum klik <strong>Ajukan Sekarang</strong>.
+            </div>
+        </div>
+        <span class="badge {% if pengajuan.aa_dokumen_drive_lengkap %}bg-success{% else %}bg-warning text-dark{% endif %} px-3 py-2">
+            {{ pengajuan.aa_dokumen_drive_terisi_count }} / 7 Terisi
+        </span>
+    </div>
+
+    {% if bisa_edit_dokumen_aa and upload_aa_form %}
+        <form method="post" action="{% if is_admin_ctx %}{% url 'admin_jad_upload_dokumen_aa' pengajuan.id %}{% else %}{% url 'jad_upload_dokumen_aa' pengajuan.id %}{% endif %}" novalidate>
+            {% csrf_token %}
+            <div class="row g-3">
+                {% for item in aa_dokumen_drive_list %}
+                    <div class="col-md-6">
+                        <div class="border rounded-3 p-3 h-100 {% if item.terisi %}bg-white{% else %}bg-light{% endif %}">
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                <label class="form-label small fw-semibold text-dark mb-0">{{ item.label }}</label>
+                                {% if item.terisi %}
+                                    <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="small fw-semibold text-decoration-none text-nowrap">Buka Drive ↗</a>
+                                {% else %}
+                                    <span class="small text-muted text-nowrap">Belum diisi</span>
+                                {% endif %}
+                            </div>
+                            <input type="url" name="{{ item.field }}" value="{{ item.url }}" class="form-control form-control-sm" placeholder="https://drive.google.com/file/d/.../view">
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="mt-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <span class="small text-muted">Pastikan akses berbagi link Google Drive disetel ke <em>Siapa saja yang memiliki link dapat melihat</em>.</span>
+                <button type="submit" class="btn btn-primary btn-sm px-4">Simpan Link Dokumen</button>
+            </div>
+        </form>
+    {% else %}
+        <div class="row g-2">
+            {% for item in aa_dokumen_drive_list %}
+                <div class="col-md-6">
+                    <div class="border rounded-3 px-3 py-2 d-flex justify-content-between align-items-center gap-2 h-100">
+                        <span class="small fw-medium">{{ item.label }}</span>
+                        {% if item.terisi %}
+                            <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm text-nowrap">Buka Drive ↗</a>
+                        {% else %}
+                            <span class="small text-muted">Belum diisi</span>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
 </div>
 {% endif %}
 

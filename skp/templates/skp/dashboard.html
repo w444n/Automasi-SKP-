@@ -7,9 +7,9 @@
 <div class="card card-skp p-4 bg-white mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 border-bottom">
         <div class="d-flex align-items-center gap-3">
-            {% if dosen.foto_profil %}
+            {% if dosen.has_foto_profil %}
             <a href="{% url 'profil_dosen' %}" title="Edit Foto Profil" class="flex-shrink-0">
-                <img src="{% url 'foto_profil_dosen' dosen.id %}?v={{ dosen.foto_profil.name|urlencode }}" alt="Foto {{ dosen.nama_lengkap }}" style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 1.5px solid #EADAE2;">
+                <img src="{% url 'foto_profil_dosen' dosen.id %}?v={{ dosen.foto_profil_version|urlencode }}" alt="Foto {{ dosen.nama_lengkap }}" style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 1.5px solid #EADAE2;">
             </a>
             {% endif %}
             <div>
@@ -45,37 +45,8 @@
             <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalInfoJAD">
                 Persyaratan JAD
             </button>
+            <a href="{% url 'pembuatan_dokumen' %}" class="btn btn-outline-primary btn-sm">Pembuatan Dokumen</a>
             <a href="{% url 'jad_list' %}" class="btn btn-primary btn-sm">Pengajuan JAD{% if jumlah_pengajuan_jad %} ({{ jumlah_pengajuan_jad }}){% endif %}</a>
-            {% if allowed_jad_ranks %}
-            <div class="dropdown">
-                <button class="btn btn-outline-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                    + Buat Pengajuan
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                    {% if 'Asisten Ahli' in allowed_jad_ranks %}
-                    <li><a class="dropdown-item small" href="{% url 'jad_create' %}?jalur=ASISTEN_AHLI&tujuan=Asisten+Ahli">Asisten Ahli</a></li>
-                    {% else %}
-                    <li><span class="dropdown-item small disabled text-muted">Asisten Ahli (Terkunci)</span></li>
-                    {% endif %}
-                    <li><hr class="dropdown-divider"></li>
-                    {% if 'Lektor' in allowed_jad_ranks %}
-                    <li><a class="dropdown-item small" href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Lektor">Lektor</a></li>
-                    {% else %}
-                    <li><span class="dropdown-item small disabled text-muted">Lektor (Terkunci)</span></li>
-                    {% endif %}
-                    {% if 'Lektor Kepala' in allowed_jad_ranks %}
-                    <li><a class="dropdown-item small" href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Lektor+Kepala">Lektor Kepala</a></li>
-                    {% else %}
-                    <li><span class="dropdown-item small disabled text-muted">Lektor Kepala (Terkunci)</span></li>
-                    {% endif %}
-                    {% if 'Profesor/Guru Besar' in allowed_jad_ranks %}
-                    <li><a class="dropdown-item small" href="{% url 'jad_create' %}?jalur=LEKTOR_KE_ATAS&tujuan=Profesor%2FGuru+Besar">Profesor/Guru Besar</a></li>
-                    {% else %}
-                    <li><span class="dropdown-item small disabled text-muted">Profesor/Guru Besar (Terkunci)</span></li>
-                    {% endif %}
-                </ul>
-            </div>
-            {% endif %}
         </div>
     </div>
 </div>
@@ -97,11 +68,12 @@
     <div class="col-md-4">
         <div class="card card-skp p-3 bg-white h-100 d-flex flex-column justify-content-between">
             <div class="d-flex align-items-center justify-content-between mb-1">
-                <span class="text-muted small">Kegiatan SKP</span>
+                <span class="text-muted small">Pembuatan Dokumen (SKP)</span>
                 <span class="stat-value">{{ jumlah_kegiatan }}</span>
             </div>
-            <div class="small text-muted mt-2">
-                {% for x in ringkasan %}{{ x.nama }}: {{ x.jumlah }}{% if not forloop.last %} · {% endif %}{% endfor %}
+            <div class="d-flex justify-content-between align-items-center mt-2 gap-2">
+                <span class="small text-muted">6 Berkas JAD &amp; SKP</span>
+                <a href="{% url 'pembuatan_dokumen' %}" class="small text-decoration-none fw-semibold text-nowrap">Buka →</a>
             </div>
         </div>
     </div>
@@ -123,7 +95,7 @@
 <div class="card card-skp p-4 bg-white mb-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="h6 fw-bold text-dark mb-0">Periode SKP</h2>
-        <a href="{% url 'periode_skp' %}" class="small text-decoration-none fw-semibold">Semua Periode →</a>
+        <a href="{% url 'pembuatan_dokumen' %}?tab=skp" class="small text-decoration-none fw-semibold">Buka Pembuatan Dokumen →</a>
     </div>
 
     <div class="table-responsive">

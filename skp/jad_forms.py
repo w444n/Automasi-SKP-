@@ -119,7 +119,7 @@ class PengajuanJADForm(forms.ModelForm):
             'nomor_sper_pimpinan',
             'nomor_surat_pengantar',
             'proporsi_penelitian',
-            'berkas_pendukung',
+            'link_drive_berkas_pendukung',
         ]
         widgets = {
             'jalur': forms.Select(attrs={'class': 'form-select'}),
@@ -142,7 +142,7 @@ class PengajuanJADForm(forms.ModelForm):
             'nomor_sper_pimpinan': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Kosongkan untuk default ..../Sper-PI/NPU/...'}),
             'nomor_surat_pengantar': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Kosongkan untuk default ..../Spn/NPU/...'}),
             'proporsi_penelitian': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '40%'}),
-            'berkas_pendukung': forms.ClearableFileInput(attrs={'class': 'form-control'}),
+            'link_drive_berkas_pendukung': forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'https://drive.google.com/... (Opsional)'}),
         }
 
     ADMIN_ONLY_FIELDS = (
@@ -160,7 +160,7 @@ class PengajuanJADForm(forms.ModelForm):
         'nomor_sper_pimpinan',
         'nomor_surat_pengantar',
         'proporsi_penelitian',
-        'berkas_pendukung',
+        'link_drive_berkas_pendukung',
     )
 
     def __init__(self, *args, dosen=None, is_admin=False, **kwargs):
@@ -306,6 +306,42 @@ KaryaIlmiahFormSet = inlineformset_factory(
 )
 
 
+class UploadDokumenAAForm(forms.ModelForm):
+    """
+    Form pengisian 7 Link Google Drive dokumen pengajuan khusus Tenaga Pengajar -> Asisten Ahli
+    (6 berkas draft JAD + 1 dokumen SKP). Boleh disimpan bertahap saat Draft/Revisi,
+    namun wajib lengkap semua 7 link sebelum klik Ajukan.
+    """
+
+    class Meta:
+        model = PengajuanJAD
+        fields = [
+            'link_drive_ba_komite',
+            'link_drive_pakta_keabsahan',
+            'link_drive_pakta_validasi',
+            'link_drive_ba_senat',
+            'link_drive_surat_pengantar',
+            'link_drive_pernyataan_pimpinan',
+            'link_drive_skp',
+        ]
+        widgets = {
+            fname: forms.URLInput(attrs={
+                'class': 'form-control form-control-sm',
+                'placeholder': 'https://drive.google.com/file/d/.../view',
+            })
+            for fname, _ in PengajuanJAD.AA_DOKUMEN_DRIVE_FIELDS
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        for fname, _ in PengajuanJAD.AA_DOKUMEN_DRIVE_FIELDS:
+            val = (cleaned.get(fname) or '').strip()
+            if val and not (val.startswith('https://') or val.startswith('http://')):
+                self.add_error(fname, 'Link harus diawali dengan https:// (contoh: https://drive.google.com/...).')
+            cleaned[fname] = val
+        return cleaned
+
+
 class PenilaianAAForm(forms.ModelForm):
     """Form validasi, penilaian PAK, dan penetapan SK Asisten Ahli (akses 4 akun)."""
 
@@ -338,7 +374,7 @@ class PenilaianAAForm(forms.ModelForm):
             'tanggal_sk_rektor',
             'tanggal_ba_senat',
             'tmt_sk_aa',
-            'file_sk_aa_pdf',
+            'link_drive_sk_aa',
         ]
         widgets = {
             'status': forms.Select(attrs={'class': 'form-select'}),
@@ -360,14 +396,23 @@ class PenilaianAAForm(forms.ModelForm):
             'tanggal_sk_rektor': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
             'tanggal_ba_senat': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
             'tmt_sk_aa': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
-            'file_sk_aa_pdf': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'application/pdf,.pdf'}),
+            'link_drive_sk_aa': forms.URLInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'https://drive.google.com/file/d/.../view (Link Google Drive SK AA)',
+            }),
         }
 
     def __init__(self, *args, is_admin=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.is_admin = bool(is_admin)
         if not self.is_admin:
-            self.fields.pop('file_sk_aa_pdf', None)
+            self.fields.pop('link_drive_sk_aa', None)
+
+    def clean_link_drive_sk_aa(self):
+        url = (self.cleaned_data.get('link_drive_sk_aa') or '').strip()
+        if url and not (url.startswith('https://') or url.startswith('http://')):
+            raise forms.ValidationError('Link Google Drive SK AA harus diawali dengan https://.')
+        return url
 
 
 class ItemPAKPrestasiForm(forms.ModelForm):

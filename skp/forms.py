@@ -98,12 +98,20 @@ class GantiPasswordForm(forms.Form):
 
 
 class ProfilDosenForm(forms.ModelForm):
-    """Form pembaruan profil dan kepegawaian dosen."""
+    """Form pembaruan profil dan kepegawaian dosen (foto profil disimpan ringan di DB Neon Tech)."""
+
+    foto_profil = forms.FileField(
+        label='Foto Profil',
+        required=False,
+        widget=forms.FileInput(attrs={
+            'class': 'd-none',
+            'accept': 'image/jpeg,image/png,image/webp',
+        }),
+    )
 
     class Meta:
         model = Dosen
         fields = [
-            'foto_profil',
             'nama_lengkap',
             'nip',
             'nidn',
@@ -126,7 +134,6 @@ class ProfilDosenForm(forms.ModelForm):
             'tmt',
         ]
         labels = {
-            'foto_profil': 'Foto Profil',
             'nama_lengkap': 'Nama Lengkap & Gelar',
             'nip': 'NIP',
             'nidn': 'NIDN',
@@ -149,10 +156,6 @@ class ProfilDosenForm(forms.ModelForm):
             'tmt': 'Tanggal Mulai Tugas (TMT SKP)',
         }
         widgets = {
-            'foto_profil': forms.FileInput(attrs={
-                'class': 'd-none',
-                'accept': 'image/jpeg,image/png,image/webp',
-            }),
             'nama_lengkap': forms.TextInput(attrs={'class': 'form-control'}),
             'nip': forms.TextInput(attrs={'class': 'form-control'}),
             'nidn': forms.TextInput(attrs={'class': 'form-control'}),
@@ -263,15 +266,12 @@ class ProfilDosenForm(forms.ModelForm):
 
     def save(self, commit=True):
         old_nip = None
-        old_foto_name = None
         if self.instance and self.instance.pk:
-            old_row = (
+            old_nip = (
                 Dosen.objects.filter(pk=self.instance.pk)
-                .values_list('nip', 'foto_profil')
+                .values_list('nip', flat=True)
                 .first()
             )
-            if old_row:
-                old_nip, old_foto_name = old_row
 
         uploaded_foto = self.files.get('foto_profil')
         if uploaded_foto is not None:
@@ -285,27 +285,30 @@ class ProfilDosenForm(forms.ModelForm):
                     buf = io.BytesIO()
                     if ext == '.png':
                         img.save(buf, format='PNG', optimize=True)
-                        out_ext = '.png'
+                        out_ext, out_mime = '.png', 'image/png'
                     elif ext == '.webp':
-                        img.save(buf, format='WEBP', quality=88)
-                        out_ext = '.webp'
+                        img.save(buf, format='WEBP', quality=85)
+                        out_ext, out_mime = '.webp', 'image/webp'
                     else:
                         if img.mode not in ('RGB', 'L'):
                             img = img.convert('RGB')
-                        img.save(buf, format='JPEG', quality=88, optimize=True)
-                        out_ext = '.jpg'
+                        img.save(buf, format='JPEG', quality=85, optimize=True)
+                        out_ext, out_mime = '.jpg', 'image/jpeg'
                     stem = f'dosen_{self.instance.pk or "new"}_{os.urandom(4).hex()}'
-                    self.instance.foto_profil = ContentFile(buf.getvalue(), name=f'{stem}{out_ext}')
+                    self.instance.foto_profil_data = buf.getvalue()
+                    self.instance.foto_profil_mime = out_mime
+                    self.instance.foto_profil_nama = f'{stem}{out_ext}'
+                    self.instance.foto_profil = None
             except Exception:
                 uploaded_foto.seek(0)
+                raw = uploaded_foto.read()
+                self.instance.foto_profil_data = raw
+                self.instance.foto_profil_mime = getattr(uploaded_foto, 'content_type', '') or 'image/jpeg'
+                self.instance.foto_profil_nama = f'dosen_{self.instance.pk or "new"}_{os.urandom(4).hex()}.jpg'
+                self.instance.foto_profil = None
 
         with transaction.atomic():
             dosen = super().save(commit=commit)
-            if commit and uploaded_foto is not None and old_foto_name and old_foto_name != (dosen.foto_profil.name if dosen.foto_profil else ''):
-                try:
-                    dosen.foto_profil.storage.delete(old_foto_name)
-                except Exception:
-                    pass
             if commit and dosen.user_id:
                 user = dosen.user
                 changed_fields = []
@@ -593,17 +596,17 @@ class KegiatanDosenForm(forms.ModelForm):
 
 
 class ArsipDokumenDosenForm(forms.ModelForm):
-    """Form unggah Arsip Dokumen Penting Dosen (SK Jafung, Ijazah, Serdos)."""
+    """Form simpan Arsip Dokumen Penting Dosen (SK Jafung, Ijazah, Serdos, Lainnya) via Link Google Drive."""
 
     class Meta:
         model = ArsipDokumenDosen
-        fields = ['kategori', 'judul', 'nomor_dokumen', 'tahun', 'file_dokumen']
+        fields = ['kategori', 'judul', 'nomor_dokumen', 'tahun', 'link_drive']
         labels = {
             'kategori': 'Kategori Dokumen',
             'judul': 'Judul / Keterangan Dokumen',
             'nomor_dokumen': 'Nomor SK / Ijazah / Sertifikat (Opsional)',
             'tahun': 'Tahun (Opsional)',
-            'file_dokumen': 'File Dokumen (PDF / Gambar / Word, Maks. 10 MB)',
+            'link_drive': 'Link Google Drive Dokumen',
         }
         widgets = {
             'kategori': forms.Select(attrs={'class': 'form-select'}),
@@ -619,20 +622,17 @@ class ArsipDokumenDosenForm(forms.ModelForm):
                 'class': 'form-control',
                 'placeholder': 'Contoh: 2025',
             }),
-            'file_dokumen': forms.FileInput(attrs={
+            'link_drive': forms.URLInput(attrs={
                 'class': 'form-control',
-                'accept': '.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx',
+                'placeholder': 'https://drive.google.com/file/d/.../view',
+                'required': True,
             }),
         }
 
-    def clean_file_dokumen(self):
-        f = self.cleaned_data.get('file_dokumen')
-        if not f:
-            raise ValidationError('Silakan pilih file dokumen yang akan diunggah.')
-        name = (getattr(f, 'name', '') or '').lower()
-        if not name.endswith(ALLOWED_ARSIP_DOKUMEN_EXTS):
-            raise ValidationError('Format file harus PDF, JPG, PNG, WEBP, atau Word (.doc/.docx).')
-        size = getattr(f, 'size', None)
-        if size is not None and size > MAX_ARSIP_DOKUMEN_BYTES:
-            raise ValidationError('Ukuran file maksimal 10 MB.')
-        return f
+    def clean_link_drive(self):
+        url = (self.cleaned_data.get('link_drive') or '').strip()
+        if not url:
+            raise ValidationError('Link Google Drive dokumen wajib diisi.')
+        if not (url.startswith('https://') or url.startswith('http://')):
+            raise ValidationError('Link harus diawali dengan https:// (contoh: https://drive.google.com/...).')
+        return url

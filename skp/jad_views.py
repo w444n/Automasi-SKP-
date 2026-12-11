@@ -22,6 +22,7 @@ from .jad_forms import (
     PAKPrestasiFormSet,
     PengajuanJADForm,
     PenilaianAAForm,
+    UploadDokumenAAForm,
 )
 from .models import DokumenJAD, Dosen, PengajuanJAD
 from .notifications import get_admin_users, get_penilai_non_admin_users, kirim_notifikasi
@@ -85,15 +86,14 @@ def _base_nav_ctx(is_admin_ctx, is_penilai, dosen):
 
 
 def _archive_jad_file(pengajuan, code, filename, content_bytes, user):
-    dok = DokumenJAD(
+    """Mencatat metadata riwayat generate Word JAD tanpa menyimpan file fisik (0 byte storage)."""
+    return DokumenJAD.objects.create(
         pengajuan=pengajuan,
         dosen=pengajuan.dosen,
         jenis_dokumen=code,
         nama_file=filename,
         dibuat_oleh=user if (user and user.is_authenticated) else None,
     )
-    dok.file_dokumen.save(filename, ContentFile(content_bytes), save=True)
-    return dok
 
 
 # ==========================================
@@ -424,11 +424,11 @@ def jad_detail(request, pengajuan_id):
 
     bisa_download_aa = pengajuan.jalur == 'ASISTEN_AHLI' and bool(is_penilai)
     bisa_unduh_lektor = bool(is_penilai or pengajuan.berkas_admin_lengkap)
-    bisa_unduh_sk_pdf_user = (
-        pengajuan.jalur == 'ASISTEN_AHLI'
-        and pengajuan.status == 'SK_TERBIT'
-        and bool(pengajuan.file_sk_aa_pdf)
+    bisa_unduh_sk_pdf_user = pengajuan.sk_aa_bisa_diunduh_user
+    bisa_edit_dokumen_aa = pengajuan.jalur == 'ASISTEN_AHLI' and (
+        is_admin_user or pengajuan.status in ('DRAFT', 'REVISI')
     )
+    upload_aa_form = UploadDokumenAAForm(instance=pengajuan) if pengajuan.jalur == 'ASISTEN_AHLI' else None
 
     ctx = {
         **_base_nav_ctx(is_admin_ctx, is_penilai, dosen),
@@ -444,14 +444,17 @@ def jad_detail(request, pengajuan_id):
         'bisa_unduh_lektor': bisa_unduh_lektor,
         'bisa_download_aa': bisa_download_aa,
         'bisa_unduh_sk_pdf_user': bisa_unduh_sk_pdf_user,
+        'bisa_edit_dokumen_aa': bisa_edit_dokumen_aa,
+        'upload_aa_form': upload_aa_form,
+        'aa_dokumen_drive_list': pengajuan.aa_dokumen_drive_list if pengajuan.jalur == 'ASISTEN_AHLI' else [],
         'arsip_dokumen': arsip_dokumen,
     }
     return render(request, 'skp/jad/detail.html', ctx)
 
 
 @require_POST
-def jad_submit_aa(request, pengajuan_id):
-    """Dosen mengajukan permohonan Asisten Ahli ke 4 akun Tim Validator & Asesor."""
+def jad_upload_dokumen_aa(request, pengajuan_id):
+    """Menyimpan 7 Link Google Drive dokumen pengajuan (6 draft + SKP) khusus jalur Asisten Ahli."""
     dosen, is_penilai, is_admin_user, is_admin_ctx, redir = _actor_context(request)
     if redir:
         return redir
@@ -460,8 +463,63 @@ def jad_submit_aa(request, pengajuan_id):
     if not is_penilai and (dosen is None or pengajuan.dosen_id != dosen.id):
         raise Http404('Pengajuan JAD tidak ditemukan.')
 
+    url_name = 'admin_jad_detail' if is_admin_ctx else 'jad_detail'
+    if pengajuan.jalur != 'ASISTEN_AHLI':
+        messages.info(request, 'Upload 7 link dokumen pengajuan khusus untuk jalur Tenaga Pengajar ke Asisten Ahli.')
+        return redirect(url_name, pengajuan_id=pengajuan.id)
+
+    if not is_admin_user and pengajuan.status not in ('DRAFT', 'REVISI'):
+        messages.warning(request, 'Dokumen pengajuan hanya dapat diubah saat status masih Draft atau Revisi.')
+        return redirect(url_name, pengajuan_id=pengajuan.id)
+
+    form = UploadDokumenAAForm(request.POST, instance=pengajuan)
+    if form.is_valid():
+        form.save()
+        terisi = pengajuan.aa_dokumen_drive_terisi_count
+        total = len(PengajuanJAD.AA_DOKUMEN_DRIVE_FIELDS)
+        if pengajuan.aa_dokumen_drive_lengkap:
+            messages.success(
+                request,
+                f'Seluruh {total}/{total} Link Google Drive dokumen pengajuan AA berhasil disimpan. '
+                'Anda sekarang dapat menekan tombol "Ajukan Sekarang".',
+            )
+        else:
+            messages.success(
+                request,
+                f'Link Google Drive tersimpan ({terisi}/{total} dokumen terisi). '
+                'Lengkapi seluruh 7 dokumen (6 draft + SKP) sebelum mengajukan ke Tim Penilai.',
+            )
+    else:
+        err_msgs = []
+        for errs in form.errors.values():
+            err_msgs.extend(errs)
+        messages.error(request, 'Gagal menyimpan link Drive: ' + ' '.join(err_msgs))
+
+    return redirect(url_name, pengajuan_id=pengajuan.id)
+
+
+@require_POST
+def jad_submit_aa(request, pengajuan_id):
+    """Dosen mengajukan permohonan Asisten Ahli ke 4 akun Tim Validator & Asesor (wajib 7 link Drive lengkap)."""
+    dosen, is_penilai, is_admin_user, is_admin_ctx, redir = _actor_context(request)
+    if redir:
+        return redir
+
+    pengajuan = get_object_or_404(PengajuanJAD, pk=pengajuan_id)
+    if not is_penilai and (dosen is None or pengajuan.dosen_id != dosen.id):
+        raise Http404('Pengajuan JAD tidak ditemukan.')
+
+    url_name = 'admin_jad_detail' if is_admin_ctx else 'jad_detail'
     if pengajuan.jalur != 'ASISTEN_AHLI':
         messages.info(request, 'Jalur Lektor ke Atas langsung dapat di-generate berkas Word-nya untuk JAD PDDIKTI.')
+    elif not pengajuan.aa_dokumen_drive_lengkap:
+        kurang = pengajuan.aa_dokumen_drive_kurang
+        messages.error(
+            request,
+            f'Pengajuan belum dapat dikirim. Lengkapi seluruh 7 Link Google Drive (6 draft + SKP) terlebih dahulu. '
+            f'Belum diisi ({len(kurang)}): ' + ', '.join(kurang),
+        )
+        return redirect(url_name, pengajuan_id=pengajuan.id)
     else:
         pengajuan.status = 'DIAJUKAN'
         riwayat = list(pengajuan.riwayat_proses or [])
@@ -600,32 +658,35 @@ def jad_unduh_arsip(request, dokumen_id):
     if redir:
         return redir
 
-    dok = get_object_or_404(DokumenJAD.objects.select_related('dosen', 'pengajuan'), pk=dokumen_id)
+    dok = get_object_or_404(
+        DokumenJAD.objects.select_related('dosen', 'pengajuan').prefetch_related(
+            'pengajuan__karya_ilmiah',
+            'pengajuan__item_pak_prestasi',
+            'pengajuan__item_konversi_kinerja',
+        ),
+        pk=dokumen_id,
+    )
     if dok.jenis_dokumen in AA_DOC_CODES and not is_penilai:
         raise Http404('Arsip dokumen tidak ditemukan.')
     if dok.jenis_dokumen in LEKTOR_DOC_CODES and not is_penilai and not dok.pengajuan.berkas_admin_lengkap:
         raise Http404('Berkas belum tersedia sebelum Admin melengkapi Tanggal & Nomor Surat.')
     if not is_penilai and (dosen is None or dok.dosen_id != dosen.id):
         raise Http404('Arsip dokumen tidak ditemukan.')
-    if not dok.file_dokumen:
-        raise Http404('File arsip dokumen tidak ditemukan di penyimpanan.')
 
-    try:
-        file_handle = dok.file_dokumen.open('rb')
-    except (FileNotFoundError, OSError):
-        raise Http404('File arsip dokumen tidak ditemukan di penyimpanan.')
-
-    return FileResponse(
-        file_handle,
-        as_attachment=True,
-        filename=dok.nama_file,
+    # Generate Word langsung on-the-fly di memori (tanpa bergantung pada file fisik storage)
+    filename, data = generate_jad_document_bytes(dok.pengajuan, dok.jenis_dokumen)
+    resp = HttpResponse(
+        data,
+        content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     )
+    resp['Content-Disposition'] = f'attachment; filename="{dok.nama_file or filename}"'
+    return resp
 
 
 def jad_unduh_sk_aa_pdf(request, pengajuan_id):
     """
-    Unduh SK Asisten Ahli PDF yang diunggah Admin.
-    Admin dapat mengunduh kapan saja; dosen pengusul hanya dapat mengunduh
+    Akses SK Asisten Ahli (Link Google Drive atau fallback PDF lama).
+    Admin/Penilai dapat membuka kapan saja; dosen pengusul hanya dapat mengakses
     setelah status pengajuan = SK_TERBIT.
     """
     dosen, is_penilai, is_admin_user, is_admin_ctx, redir = _actor_context(request)
@@ -633,13 +694,16 @@ def jad_unduh_sk_aa_pdf(request, pengajuan_id):
         return redir
 
     pengajuan = get_object_or_404(PengajuanJAD.objects.select_related('dosen'), pk=pengajuan_id)
-    if pengajuan.jalur != 'ASISTEN_AHLI' or not pengajuan.file_sk_aa_pdf:
-        raise Http404('File SK Asisten Ahli tidak ditemukan.')
+    if pengajuan.jalur != 'ASISTEN_AHLI' or not (pengajuan.sk_aa_link_tersedia or pengajuan.file_sk_aa_pdf):
+        raise Http404('SK Asisten Ahli belum tersedia.')
 
     if not is_admin_user:
         is_owner = dosen is not None and pengajuan.dosen_id == dosen.id
         if not is_owner or pengajuan.status != 'SK_TERBIT':
-            raise Http404('File SK Asisten Ahli belum tersedia untuk diunduh.')
+            raise Http404('SK Asisten Ahli belum tersedia untuk diakses.')
+
+    if pengajuan.sk_aa_link_tersedia:
+        return redirect(pengajuan.link_drive_sk_aa)
 
     try:
         file_handle = pengajuan.file_sk_aa_pdf.open('rb')
@@ -760,7 +824,7 @@ def jad_nilai_aa(request, pengajuan_id):
         if form.is_valid() and pak_formset.is_valid() and konv_formset.is_valid():
             old_status = pengajuan.status
             old_catatan = pengajuan.catatan_penilai
-            had_sk_pdf = bool(pengajuan.file_sk_aa_pdf)
+            had_sk_doc = bool(pengajuan.sk_aa_link_tersedia or pengajuan.file_sk_aa_pdf)
 
             with transaction.atomic():
                 obj = form.save(commit=False)
@@ -796,7 +860,7 @@ def jad_nilai_aa(request, pengajuan_id):
             if obj.dosen.user_id and (
                 obj.status != old_status
                 or obj.catatan_penilai != old_catatan
-                or (bool(obj.file_sk_aa_pdf) and not had_sk_pdf)
+                or ((obj.sk_aa_link_tersedia or bool(obj.file_sk_aa_pdf)) and not had_sk_doc)
             ):
                 if obj.status == 'REVISI':
                     n_judul = 'Pengajuan Asisten Ahli Perlu Revisi'
@@ -811,8 +875,8 @@ def jad_nilai_aa(request, pengajuan_id):
                 elif obj.status == 'SK_TERBIT':
                     n_judul = 'SK Asisten Ahli Telah Terbit!'
                     n_pesan = (
-                        'Selamat! SK Asisten Ahli Anda sudah terbit dan file PDF SK siap diunduh di halaman detail.'
-                        if obj.file_sk_aa_pdf
+                        'Selamat! SK Asisten Ahli Anda sudah terbit dan tautan SK Google Drive siap dibuka di halaman detail.'
+                        if (obj.sk_aa_link_tersedia or obj.file_sk_aa_pdf)
                         else 'Selamat! Status pengajuan Asisten Ahli Anda telah menjadi SK Terbit.'
                     )
                 else:

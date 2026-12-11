@@ -446,12 +446,15 @@ def profil_dosen(request):
         return redirect_response
 
     if request.method == 'POST' and request.POST.get('hapus_foto') == '1':
-        if dosen.foto_profil:
-            old_name = dosen.foto_profil.name
-            storage = dosen.foto_profil.storage
+        if dosen.has_foto_profil:
+            old_name = dosen.foto_profil.name if dosen.foto_profil else ''
+            storage = dosen.foto_profil.storage if dosen.foto_profil else None
             dosen.foto_profil = None
-            dosen.save(update_fields=['foto_profil'])
-            if old_name:
+            dosen.foto_profil_data = None
+            dosen.foto_profil_mime = ''
+            dosen.foto_profil_nama = ''
+            dosen.save(update_fields=['foto_profil', 'foto_profil_data', 'foto_profil_mime', 'foto_profil_nama'])
+            if old_name and storage:
                 try:
                     storage.delete(old_name)
                 except Exception:
@@ -482,7 +485,18 @@ def foto_profil_dosen(request, dosen_id):
     if not boleh_lihat:
         raise Http404('Foto profil tidak ditemukan.')
 
-    target = get_object_or_404(Dosen.objects.only('id', 'foto_profil'), pk=dosen_id)
+    target = get_object_or_404(
+        Dosen.objects.only('id', 'foto_profil', 'foto_profil_data', 'foto_profil_mime', 'foto_profil_nama'),
+        pk=dosen_id,
+    )
+    if target.foto_profil_data:
+        response = HttpResponse(
+            bytes(target.foto_profil_data),
+            content_type=target.foto_profil_mime or 'image/jpeg',
+        )
+        response['Cache-Control'] = 'private, max-age=300'
+        return response
+
     if not target.foto_profil:
         raise Http404('Foto profil tidak tersedia.')
 
@@ -502,6 +516,98 @@ def foto_profil_dosen(request, dosen_id):
     response = FileResponse(file_handle, content_type=ctype)
     response['Cache-Control'] = 'private, max-age=300'
     return response
+
+
+@login_required(login_url='login')
+def pembuatan_dokumen(request):
+    """
+    Halaman Pembuatan Dokumen yang menyatukan 2 kelompok terpisah (berlaku untuk semua dosen):
+    1. Pembuatan 6 Berkas Draft JAD (mengikuti jenjang aktif sesuai JAD terakhir dosen)
+    2. Pembuatan SKP (periode SKP yang dibuka Admin -> input kegiatan -> rekap -> Word SKP)
+    Terpisah dari halaman Pengajuan JAD (/jad/).
+    """
+    dosen, redirect_response = _require_dosen_ready(request)
+    if redirect_response:
+        return redirect_response
+
+    tab = 'skp' if request.GET.get('tab') == 'skp' else 'jad'
+
+    pengajuan_list = list(
+        PengajuanJAD.objects.filter(dosen=dosen)
+        .prefetch_related('karya_ilmiah', 'dokumen_jad')
+        .order_by('-updated_at', '-id')
+    )
+    periode_list = list(
+        PeriodeSKP.objects.filter(
+            dosen=dosen,
+            status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
+        )
+        .only('id', 'nama_periode', 'tahun', 'tanggal_mulai', 'tanggal_selesai', 'status')
+        .order_by('-tahun', 'tanggal_mulai')
+    )
+    info_jad = dosen.info_kenaikan_jad
+    allowed_ranks = set(dosen.jenjang_tujuan_tersedia)
+    jabatan_sekarang = info_jad['jabatan_saat_ini']
+
+    jenjang_cards = [
+        {
+            'nama': 'Asisten Ahli',
+            'badge': 'Internal PTS · 6 Berkas',
+            'badge_class': 'bg-warning text-dark',
+            'desc': 'Siapkan 6 draft berkas usulan Asisten Ahli (BA Komite, Pakta, BA Senat, Surat Pengantar & Pernyataan).',
+            'query': 'jalur=ASISTEN_AHLI&tujuan=Asisten+Ahli',
+            'btn_label': '+ Buat Draft 6 Berkas AA',
+            'btn_class': 'btn-primary',
+            'aktif': 'Asisten Ahli' in allowed_ranks,
+            'is_current': jabatan_sekarang == 'Asisten Ahli',
+        },
+        {
+            'nama': 'Lektor',
+            'badge': 'JAD PDDIKTI · 6 Berkas',
+            'badge_class': 'badge-tambahan',
+            'desc': 'Siapkan 6 draft berkas Word pengusulan kenaikan ke Lektor.',
+            'query': 'jalur=LEKTOR_KE_ATAS&tujuan=Lektor',
+            'btn_label': '+ Buat Draft 6 Berkas Lektor',
+            'btn_class': 'btn-outline-primary',
+            'aktif': 'Lektor' in allowed_ranks,
+            'is_current': jabatan_sekarang == 'Lektor',
+        },
+        {
+            'nama': 'Lektor Kepala',
+            'badge': 'JAD PDDIKTI · 6 Berkas',
+            'badge_class': 'badge-tambahan',
+            'desc': 'Siapkan 6 draft berkas Word pengusulan kenaikan ke Lektor Kepala.',
+            'query': 'jalur=LEKTOR_KE_ATAS&tujuan=Lektor+Kepala',
+            'btn_label': '+ Buat Draft Lektor Kepala',
+            'btn_class': 'btn-outline-primary',
+            'aktif': 'Lektor Kepala' in allowed_ranks,
+            'is_current': jabatan_sekarang == 'Lektor Kepala',
+        },
+        {
+            'nama': 'Profesor/Guru Besar',
+            'badge': 'JAD PDDIKTI · 6 Berkas',
+            'badge_class': 'badge-tambahan',
+            'desc': 'Siapkan 6 draft berkas Word pengusulan kenaikan ke Profesor/Guru Besar.',
+            'query': 'jalur=LEKTOR_KE_ATAS&tujuan=Profesor%2FGuru+Besar',
+            'btn_label': '+ Buat Draft Profesor/GB',
+            'btn_class': 'btn-outline-primary',
+            'aktif': 'Profesor/Guru Besar' in allowed_ranks,
+            'is_current': jabatan_sekarang == 'Profesor/Guru Besar',
+        },
+    ]
+
+    return render(
+        request,
+        'skp/pembuatan_dokumen.html',
+        {
+            'dosen': dosen,
+            'tab': tab,
+            'info_jad': info_jad,
+            'jenjang_cards': jenjang_cards,
+            'pengajuan_list': pengajuan_list,
+            'periode_list': periode_list,
+        },
+    )
 
 
 @login_required(login_url='login')
@@ -797,8 +903,8 @@ def generate_skp(request, periode_id):
     ) or 'Dosen'
     filename = f'SKP_{safe_name}_{periode.tahun}.docx'
 
-    dokumen = DokumenSKP(dosen=dosen, periode=periode, nama_file=filename)
-    dokumen.file_dokumen.save(filename, ContentFile(output.getvalue()), save=True)
+    # Simpan metadata riwayat saja (0 byte storage — Word dibuat langsung on-the-fly di memori)
+    DokumenSKP.objects.create(dosen=dosen, periode=periode, nama_file=filename)
 
     response = HttpResponse(
         output.getvalue(),
@@ -814,7 +920,7 @@ def riwayat_dokumen(request):
     if redirect_response:
         return redirect_response
 
-    upload_form = ArsipDokumenDosenForm(request.POST or None, request.FILES or None)
+    upload_form = ArsipDokumenDosenForm(request.POST or None)
     if request.method == 'POST':
         if upload_form.is_valid():
             arsip_obj = upload_form.save(commit=False)
@@ -823,13 +929,13 @@ def riwayat_dokumen(request):
             arsip_obj.save()
             messages.success(
                 request,
-                f'Dokumen "{arsip_obj.judul}" ({arsip_obj.get_kategori_display()}) berhasil diunggah ke Arsip Dokumen.',
+                f'Dokumen "{arsip_obj.judul}" ({arsip_obj.get_kategori_display()}) berhasil disimpan ke Arsip Dokumen.',
             )
             return redirect('riwayat_dokumen')
 
     arsip_pribadi_list = list(
         ArsipDokumenDosen.objects.filter(dosen=dosen)
-        .only('id', 'kategori', 'judul', 'nomor_dokumen', 'tahun', 'nama_file', 'diunggah_pada')
+        .only('id', 'kategori', 'judul', 'nomor_dokumen', 'tahun', 'nama_file', 'link_drive', 'file_dokumen', 'diunggah_pada')
         .order_by('-diunggah_pada', '-id')
     )
     kat_counts = {
@@ -867,8 +973,11 @@ def unduh_arsip_dokumen(request, arsip_id):
     if not is_admin and (dosen_aktif is None or arsip.dosen_id != dosen_aktif.id):
         raise Http404('Arsip dokumen tidak ditemukan.')
 
+    if arsip.link_drive:
+        return redirect(arsip.link_drive)
+
     if not arsip.file_dokumen:
-        raise Http404('File arsip dokumen tidak ditemukan.')
+        raise Http404('Tautan atau file arsip dokumen tidak ditemukan.')
 
     try:
         file_obj = arsip.file_dokumen.open('rb')
@@ -914,25 +1023,36 @@ def unduh_dokumen(request, dokumen_id):
         return redirect_response
 
     dokumen = get_object_or_404(
-        DokumenSKP.objects.only('id', 'nama_file', 'file_dokumen'),
+        DokumenSKP.objects.select_related('periode'),
         pk=dokumen_id,
         dosen=dosen,
         periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
     )
 
-    if not dokumen.file_dokumen:
-        raise Http404('File dokumen tidak ditemukan.')
+    if dokumen.file_dokumen:
+        try:
+            file_obj = dokumen.file_dokumen.open('rb')
+            return FileResponse(
+                file_obj,
+                as_attachment=True,
+                filename=dokumen.nama_file,
+            )
+        except (FileNotFoundError, OSError):
+            pass
 
-    try:
-        file_obj = dokumen.file_dokumen.open('rb')
-    except (FileNotFoundError, OSError) as exc:
-        raise Http404('File dokumen tidak dapat ditemukan.') from exc
-
-    return FileResponse(
-        file_obj,
-        as_attachment=True,
-        filename=dokumen.nama_file,
+    pejabat_aktif = PejabatPenilaiSKP.get_aktif()
+    if pejabat_aktif is None:
+        raise Http404('Pejabat penilai SKP belum diatur sehingga dokumen belum dapat dibuat ulang.')
+    kegiatan_list = list(
+        KegiatanDosen.objects.filter(dosen=dosen, periode=dokumen.periode).order_by('id')
     )
+    output = generate_skp_docx(dosen, dokumen.periode, kegiatan_list, pejabat_aktif)
+    response = HttpResponse(
+        output.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    )
+    response['Content-Disposition'] = f'attachment; filename="{dokumen.nama_file}"'
+    return response
 
 
 @lru_cache(maxsize=4)

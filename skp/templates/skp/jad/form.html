@@ -29,7 +29,7 @@
 </div>
 {% endif %}
 
-<form method="post" enctype="multipart/form-data" novalidate>
+<form method="post" novalidate>
     {% csrf_token %}
     {% if target_dosen %}
         <input type="hidden" name="target_dosen_id" value="{{ target_dosen.id }}">
@@ -250,8 +250,8 @@
                 {{ form.proporsi_penelitian }}
             </div>
             <div class="col-md-8">
-                <label class="form-label small fw-semibold mb-1">File Pendukung (Opsional)</label>
-                {{ form.berkas_pendukung }}
+                <label class="form-label small fw-semibold mb-1">Link Google Drive Berkas Pendukung (Opsional)</label>
+                {{ form.link_drive_berkas_pendukung }}
             </div>
         </div>
     </details>

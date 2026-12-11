@@ -8,6 +8,9 @@ urlpatterns = [
     path('profil/', views.profil_dosen, name='profil_dosen'),
     path('profil/foto/<int:dosen_id>/', views.foto_profil_dosen, name='foto_profil_dosen'),
 
+    # Halaman Pembuatan Dokumen (Terpadu: 6 Berkas Draft JAD + SKP, terpisah dari Pengajuan JAD)
+    path('pembuatan-dokumen/', views.pembuatan_dokumen, name='pembuatan_dokumen'),
+
     # Modul SKP (tetap utuh & terpisah)
     path('periode/', views.periode_skp, name='periode_skp'),
     path(
@@ -37,6 +40,7 @@ urlpatterns = [
     path('jad/buat/', jad_views.jad_create_or_edit, name='jad_create'),
     path('jad/<int:pengajuan_id>/', jad_views.jad_detail, name='jad_detail'),
     path('jad/<int:pengajuan_id>/edit/', jad_views.jad_create_or_edit, name='jad_edit'),
+    path('jad/<int:pengajuan_id>/dokumen-aa/', jad_views.jad_upload_dokumen_aa, name='jad_upload_dokumen_aa'),
     path('jad/<int:pengajuan_id>/ajukan-aa/', jad_views.jad_submit_aa, name='jad_submit_aa'),
     path('jad/<int:pengajuan_id>/hapus/', jad_views.jad_delete, name='jad_delete'),
     path('jad/<int:pengajuan_id>/generate/<str:jenis_dokumen>/', jad_views.jad_generate_doc, name='jad_generate_doc'),

@@ -1,0 +1,193 @@
+{% extends 'skp/base.html' %}
+
+{% block title %}Pembuatan Dokumen · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
+
+{% block content %}
+<div class="card card-skp p-4 bg-white mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h1 class="h4 fw-bold text-dark mb-1">Pembuatan Dokumen</h1>
+            <div class="small text-muted">
+                Siapkan <strong>6 Berkas Draft JAD</strong> dan <strong>Dokumen SKP</strong> dalam dua kelompok terpisah sebelum melakukan pengajuan.
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'jad_list' %}" class="btn btn-primary btn-sm">Ke Halaman Pengajuan JAD →</a>
+            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">Dashboard</a>
+        </div>
+    </div>
+
+    <!-- Menu / Tab Pemisah Kelompok (6 Berkas Draft JAD vs Pembuatan SKP) -->
+    <ul class="nav nav-pills gap-2 mt-3 pt-3 border-top">
+        <li class="nav-item">
+            <a class="nav-link py-2 px-3 small fw-semibold {% if tab == 'jad' %}active bg-primary text-white{% else %}bg-light text-dark border{% endif %}"
+               href="{% url 'pembuatan_dokumen' %}?tab=jad">
+                <i class="bi bi-file-earmark-word me-1"></i>Kelompok 1: Pembuatan 6 Berkas Draft JAD ({{ pengajuan_list|length }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link py-2 px-3 small fw-semibold {% if tab == 'skp' %}active bg-primary text-white{% else %}bg-light text-dark border{% endif %}"
+               href="{% url 'pembuatan_dokumen' %}?tab=skp">
+                <i class="bi bi-calendar-check me-1"></i>Kelompok 2: Pembuatan SKP ({{ periode_list|length }})
+            </a>
+        </li>
+    </ul>
+</div>
+
+{% if tab == 'jad' %}
+    <!-- KELOMPOK 1: PEMBUATAN 6 BERKAS DRAFT JAD -->
+    <div class="card card-skp p-4 bg-white mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h2 class="h6 fw-bold text-dark mb-0">Buat Draft 6 Berkas JAD Baru</h2>
+                <div class="small text-muted">
+                    Jabatan saat ini: <strong class="text-dark">{{ info_jad.jabatan_saat_ini }}</strong> · Jenjang aktif mengikuti JAD terakhir Anda.
+                </div>
+            </div>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalInfoJAD">
+                Persyaratan JAD
+            </button>
+        </div>
+
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+            {% for card in jenjang_cards %}
+                <div class="col">
+                    <div class="border rounded-3 p-3 h-100 d-flex flex-column justify-content-between {% if card.aktif %}bg-white{% else %}bg-light opacity-75{% endif %}">
+                        <div>
+                            {% if card.aktif %}
+                                <span class="badge {{ card.badge_class }} mb-2">{{ card.badge }}</span>
+                            {% elif card.is_current %}
+                                <span class="badge bg-secondary mb-2">Jabatan Saat Ini</span>
+                            {% else %}
+                                <span class="badge bg-light text-muted border mb-2">Sudah Dilalui</span>
+                            {% endif %}
+                            <h3 class="h6 fw-bold mb-1 {% if not card.aktif %}text-muted{% endif %}">{{ card.nama }}</h3>
+                            <p class="text-muted small mb-3">{{ card.desc }}</p>
+                        </div>
+                        {% if card.aktif %}
+                            <a href="{% url 'jad_create' %}?{{ card.query }}" class="btn {{ card.btn_class }} btn-sm w-100">{{ card.btn_label }}</a>
+                        {% else %}
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100" disabled><i class="bi bi-lock me-1"></i>Terkunci</button>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card card-skp p-4 bg-white">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h6 fw-bold text-dark mb-0">Daftar Draft 6 Berkas JAD Saya</h2>
+            <span class="small text-muted">Alur: Buat Draft → Admin Lengkapi Tanggal &amp; No. Surat → Unduh 6 Berkas Word</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Jenjang Tujuan</th>
+                        <th>Usulan</th>
+                        <th>Bidang Ilmu</th>
+                        <th>Status 6 Berkas</th>
+                        <th>Diperbarui</th>
+                        <th style="width: 210px;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in pengajuan_list %}
+                        <tr>
+                            <td>
+                                {% if item.jalur == 'ASISTEN_AHLI' %}
+                                    <span class="badge bg-warning text-dark">Asisten Ahli</span>
+                                {% else %}
+                                    <span class="badge badge-tambahan">{{ item.jabatan_tujuan }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="fw-semibold">{{ item.jabatan_asal|default:'-' }} → {{ item.jabatan_tujuan }}</td>
+                            <td>{{ item.bidang_ilmu }}</td>
+                            <td>
+                                {% if item.berkas_admin_lengkap %}
+                                    <span class="badge bg-success">Siap Unduh (6 Word)</span>
+                                {% else %}
+                                    <span class="badge bg-warning text-dark">Menunggu Tgl &amp; No. Surat Admin</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-muted">{{ item.updated_at|date:'d M Y' }}</td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <a href="{% url 'jad_detail' item.id %}" class="btn btn-primary btn-sm">Buka 6 Berkas</a>
+                                    <a href="{% url 'jad_edit' item.id %}" class="btn btn-outline-secondary btn-sm">Edit</a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4 small">
+                                Belum ada draft 6 berkas JAD. Silakan buat draft baru pada pilihan jenjang di atas.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% else %}
+    <!-- KELOMPOK 2: PEMBUATAN SKP -->
+    <div class="card card-skp p-4 bg-white">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h2 class="h6 fw-bold text-dark mb-0">Pembuatan SKP (Sasaran Kinerja Pegawai)</h2>
+                <div class="small text-muted">Isi kegiatan Tridarma &amp; Penunjang per periode yang dibuka Admin, lalu cetak Word SKP di halaman Rekap.</div>
+            </div>
+            <a href="{% url 'periode_skp' %}" class="small text-decoration-none fw-semibold">Lihat Halaman Periode →</a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Periode SKP</th>
+                        <th>Rentang Tanggal</th>
+                        <th>Status</th>
+                        <th style="width: 260px;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in periode_list %}
+                        <tr>
+                            <td class="fw-semibold">{{ p.nama_periode }}</td>
+                            <td class="small text-muted">{{ p.tanggal_mulai|date:'d M Y' }} – {{ p.tanggal_selesai|date:'d M Y' }}</td>
+                            <td>
+                                <span class="badge {% if p.status == 'DIBUKA' %}bg-success{% else %}bg-secondary{% endif %}">
+                                    {{ p.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a class="btn btn-primary btn-sm" href="{% url 'rekap_skp' p.id %}">Rekap &amp; Word SKP</a>
+                                    <div class="dropdown">
+                                        <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                            Input Kegiatan
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                            <li><a class="dropdown-item small" href="{% url 'daftar_kegiatan' p.id 'pengajaran' %}">Pengajaran</a></li>
+                                            <li><a class="dropdown-item small" href="{% url 'daftar_kegiatan' p.id 'penelitian' %}">Penelitian</a></li>
+                                            <li><a class="dropdown-item small" href="{% url 'daftar_kegiatan' p.id 'pengabdian' %}">Pengabdian</a></li>
+                                            <li><a class="dropdown-item small" href="{% url 'daftar_kegiatan' p.id 'penunjang' %}">Penunjang</a></li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center text-muted py-4 small">
+                                Belum ada periode SKP yang dibuka oleh Admin.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

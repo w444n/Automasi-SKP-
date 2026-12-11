@@ -6,7 +6,7 @@
 <div class="card card-skp p-4 bg-white mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-            <h1 class="h4 fw-bold mb-1"><i class="bi bi-award-fill ic-award me-2"></i>Pengajuan Jabatan Akademik Dosen (JAD)</h1>
+            <h1 class="h4 fw-bold text-dark mb-1">Pengajuan Jabatan Akademik Dosen (JAD)</h1>
             <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
                 <span><strong class="text-dark">{{ info_jad.jabatan_saat_ini }}</strong></span>
                 <span>·</span>
@@ -14,16 +14,17 @@
                 <span class="badge {{ info_jad.badge_class }}">{{ info_jad.status_label }}</span>
             </div>
         </div>
-        <div>
-            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalInfoJAD">
-                <i class="bi bi-info-circle-fill ic-info me-1"></i>Informasi Persyaratan JAD
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'pembuatan_dokumen' %}" class="btn btn-outline-primary btn-sm">Pembuatan Dokumen (6 Berkas &amp; SKP)</a>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalInfoJAD">
+                Persyaratan JAD
             </button>
         </div>
     </div>
 </div>
 
 <!-- Pilih Jenjang Pengajuan JAD (Aktif Sesuai JAD Terakhir Dosen) -->
-<div class="section-label mb-2">Pilih Jenjang Tujuan</div>
+<div class="section-label mb-2">Ajukan Kenaikan Jabatan</div>
 <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-4">
     {% for card in jenjang_cards %}
         <div class="col">
@@ -50,7 +51,10 @@
 </div>
 
 <div class="card card-skp p-4 bg-white">
-    <h2 class="h6 fw-bold mb-3"><i class="bi bi-file-earmark-text-fill ic-word me-2"></i>Daftar Pengajuan Saya</h2>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h6 fw-bold text-dark mb-0">Daftar Pengajuan Saya</h2>
+        <span class="small text-muted">Untuk membuat 6 draft berkas &amp; SKP, buka halaman <a href="{% url 'pembuatan_dokumen' %}">Pembuatan Dokumen</a>.</span>
+    </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
@@ -58,9 +62,9 @@
                     <th>Tujuan</th>
                     <th>Usulan</th>
                     <th>Bidang Ilmu</th>
-                    <th>Status</th>
+                    <th>Status &amp; Dokumen</th>
                     <th>Tanggal</th>
-                    <th style="width: 170px;">Aksi</th>
+                    <th style="width: 220px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -78,30 +82,37 @@
                         <td>
                             {% if item.jalur == 'LEKTOR_KE_ATAS' %}
                                 {% if item.berkas_admin_lengkap %}
-                                    <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i>Berkas Lengkap</span>
+                                    <span class="badge bg-success">Berkas Lengkap</span>
                                 {% else %}
-                                    <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Menunggu Admin</span>
+                                    <span class="badge bg-warning text-dark">Menunggu Admin</span>
                                 {% endif %}
                             {% else %}
                                 <span class="badge {% if item.status == 'SK_TERBIT' %}bg-success{% elif item.status == 'REVISI' %}bg-danger{% elif item.status == 'DISETUJUI' %}bg-info text-dark{% elif item.status == 'DRAFT' %}bg-secondary{% else %}bg-primary{% endif %}">
                                     {{ item.get_status_display }}
+                                </span>
+                                <span class="badge {% if item.aa_dokumen_drive_lengkap %}bg-light text-success border border-success{% else %}bg-light text-muted border{% endif %} ms-1">
+                                    {{ item.aa_dokumen_drive_terisi_count }}/7 Drive
                                 </span>
                             {% endif %}
                         </td>
                         <td class="small text-muted">{{ item.updated_at|date:'d M Y' }}</td>
                         <td>
                             <div class="d-flex flex-wrap gap-1">
-                                <a href="{% url 'jad_detail' item.id %}" class="btn btn-primary btn-sm"><i class="bi bi-folder2-open me-1"></i>Buka</a>
-                                <a href="{% url 'jad_edit' item.id %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil-square me-1"></i>Edit</a>
-                                {% if item.jalur == 'ASISTEN_AHLI' and item.status == 'SK_TERBIT' and item.file_sk_aa_pdf %}
-                                    <a href="{% url 'jad_unduh_sk_aa_pdf' item.id %}" class="btn btn-success btn-sm" download><i class="bi bi-file-earmark-pdf me-1"></i>SK PDF</a>
+                                <a href="{% url 'jad_detail' item.id %}" class="btn btn-primary btn-sm">Buka</a>
+                                <a href="{% url 'jad_edit' item.id %}" class="btn btn-outline-secondary btn-sm">Edit</a>
+                                {% if item.sk_aa_bisa_diunduh_user %}
+                                    {% if item.sk_aa_link_tersedia %}
+                                        <a href="{{ item.link_drive_sk_aa }}" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm"><i class="bi bi-box-arrow-up-right me-1"></i>SK AA</a>
+                                    {% else %}
+                                        <a href="{% url 'jad_unduh_sk_aa_pdf' item.id %}" class="btn btn-success btn-sm" download>SK AA</a>
+                                    {% endif %}
                                 {% endif %}
                             </div>
                         </td>
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-4">Belum ada pengajuan JAD.</td>
+                        <td colspan="6" class="text-center text-muted py-4 small">Belum ada pengajuan JAD.</td>
                     </tr>
                 {% endfor %}
             </tbody>
