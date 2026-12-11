@@ -1216,6 +1216,7 @@ class ArsipDokumenDosen(models.Model):
         ('SK_JAFUNG', 'SK Jabatan Fungsional'),
         ('IJAZAH', 'Ijazah Dosen'),
         ('SERDOS', 'Sertifikasi Dosen (Serdos)'),
+        ('LAINNYA', 'Lainnya'),
     ]
 
     dosen = models.ForeignKey(

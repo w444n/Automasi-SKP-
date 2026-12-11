@@ -754,6 +754,7 @@ def riwayat_dokumen(request):
         'SK_JAFUNG': sum(1 for x in arsip_pribadi_list if x.kategori == 'SK_JAFUNG'),
         'IJAZAH': sum(1 for x in arsip_pribadi_list if x.kategori == 'IJAZAH'),
         'SERDOS': sum(1 for x in arsip_pribadi_list if x.kategori == 'SERDOS'),
+        'LAINNYA': sum(1 for x in arsip_pribadi_list if x.kategori == 'LAINNYA'),
     }
 
     return render(

@@ -469,7 +469,7 @@ class ArsipDokumenDosenAdmin(admin.ModelAdmin):
     )
     list_filter = ()
     fieldsets = (
-        ('Arsip Dokumen Dosen (SK Jabatan Fungsional / Ijazah / Serdos)', {
+        ('Arsip Dokumen Dosen (SK Jabatan Fungsional / Ijazah / Serdos / Lainnya)', {
             'fields': (
                 'dosen',
                 'kategori',
@@ -505,7 +505,9 @@ class ArsipDokumenDosenAdmin(admin.ModelAdmin):
             return format_html('<span class="skp-badge skp-badge-maroon">{}</span>', 'SK Jabatan Fungsional')
         if obj.kategori == 'IJAZAH':
             return format_html('<span class="skp-badge skp-badge-muted">{}</span>', 'Ijazah Dosen')
-        return format_html('<span class="skp-badge skp-badge-success">{}</span>', 'Sertifikasi Dosen (Serdos)')
+        if obj.kategori == 'SERDOS':
+            return format_html('<span class="skp-badge skp-badge-success">{}</span>', 'Sertifikasi Dosen (Serdos)')
+        return format_html('<span class="skp-badge skp-badge-muted">{}</span>', 'Lainnya')
 
     @admin.display(description='File')
     def tombol_unduh(self, obj):

@@ -1954,12 +1954,13 @@ class JADEcosystemTests(TestCase):
             self.assertContains(r_u, 'Jadwal Pengusulan JAD Semester Genap 2026')
             self.assertNotContains(r_u, 'Berita Tersembunyi')
 
-        # 3. Arsip Dokumen (Upload, Unduh, Hapus) untuk SK Jafung, Ijazah, & Serdos
+        # 3. Arsip Dokumen (Upload, Unduh, Hapus) untuk SK Jafung, Ijazah, Serdos, & Lainnya
         self.client.force_login(self.user_dosen)
         for kat, judul in (
             ('SK_JAFUNG', 'SK Asisten Ahli 2023'),
             ('IJAZAH', 'Ijazah S2 Desain'),
             ('SERDOS', 'Sertifikat Pendidik 2025'),
+            ('LAINNYA', 'Sertifikat Kompetensi BNSP'),
         ):
             pdf = SimpleUploadedFile(f'{kat.lower()}.pdf', b'%PDF-1.4 isi ' + kat.encode(), content_type='application/pdf')
             r_up = self.client.post(
@@ -1974,12 +1975,14 @@ class JADEcosystemTests(TestCase):
             )
             self.assertRedirects(r_up, reverse('riwayat_dokumen'))
 
-        self.assertEqual(ArsipDokumenDosen.objects.filter(dosen=self.dosen_lektor).count(), 3)
+        self.assertEqual(ArsipDokumenDosen.objects.filter(dosen=self.dosen_lektor).count(), 4)
         r_arsip_page = self.client.get(reverse('riwayat_dokumen'))
         self.assertEqual(r_arsip_page.status_code, 200)
         self.assertContains(r_arsip_page, 'SK Jabatan Fungsional')
         self.assertContains(r_arsip_page, 'Ijazah Dosen')
         self.assertContains(r_arsip_page, 'Sertifikasi Dosen (Serdos)')
+        self.assertContains(r_arsip_page, 'Lainnya')
+        self.assertContains(r_arsip_page, 'Sertifikat Kompetensi BNSP')
         self.assertContains(r_arsip_page, 'SK Asisten Ahli 2023')
         self.assertNotContains(r_arsip_page, 'Arsip Berkas Pengajuan JAD (Word)')
         self.assertNotContains(r_arsip_page, 'Arsip Dokumen SKP (Word)')
