@@ -110,14 +110,15 @@
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <div class="d-flex align-items-center gap-2">
                         <span class="icon-badge icon-badge--folder"><i class="bi bi-folder2-open"></i></span>
-                        <h2 class="h6 fw-bold mb-0">Arsip Dokumen JAD</h2>
+                        <h2 class="h6 fw-bold mb-0">Arsip Dokumen</h2>
                     </div>
-                    <span class="stat-value">{{ summary.total_dokumen_jad }}</span>
+                    <span class="stat-value">{{ summary.total_arsip_pribadi }}</span>
                 </div>
-                <p class="text-muted small mb-3">File Word berkas JAD &amp; SK AA</p>
+                <p class="text-muted small mb-3">SK Jabatan Fungsional, Ijazah, &amp; Serdos</p>
             </div>
-            <div>
-                <a class="btn btn-primary btn-sm" href="{% url 'admin:skp_dokumenjad_changelist' %}"><i class="bi bi-archive me-1"></i>Lihat Arsip</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-primary btn-sm" href="{% url 'admin:skp_arsipdokumendosen_changelist' %}"><i class="bi bi-archive me-1"></i>Kelola Arsip</a>
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'admin:skp_arsipdokumendosen_add' %}"><i class="bi bi-cloud-arrow-up me-1"></i>Upload</a>
             </div>
         </div>
     </div>
@@ -245,6 +246,25 @@
                 {% if perms.auth.add_user or user.is_superuser %}
                     <a class="btn btn-outline-primary btn-sm" href="{% url 'admin:auth_user_add' %}"><i class="bi bi-plus-lg me-1"></i>Tambah</a>
                 {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-4">
+        <div class="card card-skp p-4 bg-white h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="icon-badge icon-badge--task"><i class="bi bi-newspaper"></i></span>
+                        <h3 class="h6 fw-bold mb-0">Berita</h3>
+                    </div>
+                    <span class="stat-value">{{ summary.total_berita }}</span>
+                </div>
+                <p class="text-muted small mb-3">Informasi &amp; pengumuman ke semua dosen</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-primary btn-sm" href="{% url 'admin:skp_berita_changelist' %}"><i class="bi bi-sliders me-1"></i>Kelola</a>
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'admin:skp_berita_add' %}"><i class="bi bi-plus-lg me-1"></i>Tambah</a>
             </div>
         </div>
     </div>

@@ -12,7 +12,15 @@ from django.db import transaction
 from django.db.models import Q
 from PIL import Image, ImageOps
 
-from .models import ALLOWED_FOTO_PROFIL_EXTS, MAX_FOTO_PROFIL_BYTES, Dosen, KegiatanDosen
+from .models import (
+    ALLOWED_ARSIP_DOKUMEN_EXTS,
+    ALLOWED_FOTO_PROFIL_EXTS,
+    MAX_ARSIP_DOKUMEN_BYTES,
+    MAX_FOTO_PROFIL_BYTES,
+    ArsipDokumenDosen,
+    Dosen,
+    KegiatanDosen,
+)
 
 ALLOWED_BUKTI_EXTENSIONS = {
     '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.jpg', '.jpeg', '.png'
@@ -582,3 +590,49 @@ class KegiatanDosenForm(forms.ModelForm):
             instance.save()
             self.save_m2m()
         return instance
+
+
+class ArsipDokumenDosenForm(forms.ModelForm):
+    """Form unggah Arsip Dokumen Penting Dosen (SK Jafung, Ijazah, Serdos)."""
+
+    class Meta:
+        model = ArsipDokumenDosen
+        fields = ['kategori', 'judul', 'nomor_dokumen', 'tahun', 'file_dokumen']
+        labels = {
+            'kategori': 'Kategori Dokumen',
+            'judul': 'Judul / Keterangan Dokumen',
+            'nomor_dokumen': 'Nomor SK / Ijazah / Sertifikat (Opsional)',
+            'tahun': 'Tahun (Opsional)',
+            'file_dokumen': 'File Dokumen (PDF / Gambar / Word, Maks. 10 MB)',
+        }
+        widgets = {
+            'kategori': forms.Select(attrs={'class': 'form-select'}),
+            'judul': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Contoh: SK Jabatan Fungsional Lektor / Ijazah S2 / Sertifikat Serdos',
+            }),
+            'nomor_dokumen': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Masukkan nomor SK / ijazah / sertifikat (jika ada)',
+            }),
+            'tahun': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Contoh: 2025',
+            }),
+            'file_dokumen': forms.FileInput(attrs={
+                'class': 'form-control',
+                'accept': '.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx',
+            }),
+        }
+
+    def clean_file_dokumen(self):
+        f = self.cleaned_data.get('file_dokumen')
+        if not f:
+            raise ValidationError('Silakan pilih file dokumen yang akan diunggah.')
+        name = (getattr(f, 'name', '') or '').lower()
+        if not name.endswith(ALLOWED_ARSIP_DOKUMEN_EXTS):
+            raise ValidationError('Format file harus PDF, JPG, PNG, WEBP, atau Word (.doc/.docx).')
+        size = getattr(f, 'size', None)
+        if size is not None and size > MAX_ARSIP_DOKUMEN_BYTES:
+            raise ValidationError('Ukuran file maksimal 10 MB.')
+        return f

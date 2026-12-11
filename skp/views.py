@@ -26,6 +26,7 @@ from django.views.decorators.http import require_POST
 
 from .docx_generator import generate_skp_docx
 from .forms import (
+    ArsipDokumenDosenForm,
     GantiPasswordForm,
     KegiatanDosenForm,
     LoginDosenForm,
@@ -33,6 +34,8 @@ from .forms import (
 )
 from .middleware import ADMIN_SESSION_COOKIE_NAME
 from .models import (
+    ArsipDokumenDosen,
+    Berita,
     DokumenJAD,
     DokumenSKP,
     Dosen,
@@ -86,26 +89,29 @@ def _periode_milik_dosen(request, periode_id):
 def _get_dashboard_counts(dosen_id, periode_ids):
     """
     Menghitung total kegiatan SKP, jumlah per 4 kategori, total dokumen SKP,
-    serta total pengajuan & arsip dokumen JAD dalam 1 query SQL tunggal.
+    total pengajuan & arsip dokumen JAD, serta total arsip dokumen pribadi dalam 1 query SQL tunggal.
     """
     peng_jad_table = connection.ops.quote_name(PengajuanJAD._meta.db_table)
     dok_jad_table = connection.ops.quote_name(DokumenJAD._meta.db_table)
+    arsip_table = connection.ops.quote_name(ArsipDokumenDosen._meta.db_table)
 
     if not periode_ids:
         sql = (
             f"SELECT "
             f"(SELECT COUNT(*) FROM {peng_jad_table} WHERE dosen_id = %s), "
-            f"(SELECT COUNT(*) FROM {dok_jad_table} WHERE dosen_id = %s)"
+            f"(SELECT COUNT(*) FROM {dok_jad_table} WHERE dosen_id = %s), "
+            f"(SELECT COUNT(*) FROM {arsip_table} WHERE dosen_id = %s)"
         )
         with connection.cursor() as cursor:
-            cursor.execute(sql, [dosen_id, dosen_id])
-            j_peng_jad, j_dok_jad = cursor.fetchone()
+            cursor.execute(sql, [dosen_id, dosen_id, dosen_id])
+            j_peng_jad, j_dok_jad, j_arsip = cursor.fetchone()
         return (
             0,
             {kode: 0 for kode, _ in KegiatanDosen.KATEGORI_CHOICES},
             0,
             int(j_peng_jad or 0),
             int(j_dok_jad or 0),
+            int(j_arsip or 0),
         )
 
     keg_table = connection.ops.quote_name(KegiatanDosen._meta.db_table)
@@ -121,14 +127,15 @@ def _get_dashboard_counts(dosen_id, periode_ids):
         f"COALESCE(SUM(CASE WHEN kategori = 'PENUNJANG' THEN 1 ELSE 0 END), 0), "
         f"(SELECT COUNT(*) FROM {dok_table} WHERE dosen_id = %s AND periode_id IN ({placeholders})), "
         f"(SELECT COUNT(*) FROM {peng_jad_table} WHERE dosen_id = %s), "
-        f"(SELECT COUNT(*) FROM {dok_jad_table} WHERE dosen_id = %s) "
+        f"(SELECT COUNT(*) FROM {dok_jad_table} WHERE dosen_id = %s), "
+        f"(SELECT COUNT(*) FROM {arsip_table} WHERE dosen_id = %s) "
         f"FROM {keg_table} "
         f"WHERE dosen_id = %s AND periode_id IN ({placeholders})"
     )
-    params = [dosen_id, *periode_ids, dosen_id, dosen_id, dosen_id, *periode_ids]
+    params = [dosen_id, *periode_ids, dosen_id, dosen_id, dosen_id, dosen_id, *periode_ids]
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
-        total, j_ajar, j_teliti, j_abdi, j_tunjang, j_dok, j_peng_jad, j_dok_jad = cursor.fetchone()
+        total, j_ajar, j_teliti, j_abdi, j_tunjang, j_dok, j_peng_jad, j_dok_jad, j_arsip = cursor.fetchone()
 
     per_kategori = {
         'PENGAJARAN': int(j_ajar or 0),
@@ -142,6 +149,7 @@ def _get_dashboard_counts(dosen_id, periode_ids):
         int(j_dok or 0),
         int(j_peng_jad or 0),
         int(j_dok_jad or 0),
+        int(j_arsip or 0),
     )
 
 
@@ -306,7 +314,14 @@ def dashboard(request):
         jumlah_dokumen,
         jumlah_pengajuan_jad,
         jumlah_dokumen_jad,
+        jumlah_arsip_pribadi,
     ) = _get_dashboard_counts(dosen.id, periode_ids)
+
+    berita_list = list(
+        Berita.objects.filter(aktif=True)
+        .only('id', 'judul', 'isi', 'tautan', 'disematkan', 'dibuat_pada')
+        .order_by('-disematkan', '-dibuat_pada', '-id')[:10]
+    )
 
     ringkasan = [
         {
@@ -325,6 +340,9 @@ def dashboard(request):
         'allowed_jad_ranks': dosen.jenjang_tujuan_tersedia,
         'jumlah_pengajuan_jad': jumlah_pengajuan_jad,
         'jumlah_dokumen_jad': jumlah_dokumen_jad,
+        'jumlah_arsip_pribadi': jumlah_arsip_pribadi,
+        'jumlah_total_arsip': jumlah_arsip_pribadi,
+        'berita_list': berita_list,
         'is_penilai_aa': bool(dosen.is_tim_penilai_aa or request.user.is_staff or request.user.is_superuser),
         'periode_list': periode_list,
         'ringkasan': ringkasan,
@@ -713,51 +731,93 @@ def riwayat_dokumen(request):
     if redirect_response:
         return redirect_response
 
-    dokumen_list = (
-        DokumenSKP.objects.filter(
-            dosen=dosen,
-            periode__status__in=PeriodeSKP.STATUS_TERLIHAT_USER,
-        )
-        .select_related('periode')
-        .only(
-            'id',
-            'nama_file',
-            'dibuat_pada',
-            'periode__id',
-            'periode__nama_periode',
-            'periode__tahun',
-        )
-        .order_by('-dibuat_pada')
-    )
-    from .jad_docx_generator import AA_DOC_CODES
-    from .jad_views import is_user_tim_penilai_aa
+    upload_form = ArsipDokumenDosenForm(request.POST or None, request.FILES or None)
+    if request.method == 'POST':
+        if upload_form.is_valid():
+            arsip_obj = upload_form.save(commit=False)
+            arsip_obj.dosen = dosen
+            arsip_obj.diunggah_oleh = request.user
+            arsip_obj.save()
+            messages.success(
+                request,
+                f'Dokumen "{arsip_obj.judul}" ({arsip_obj.get_kategori_display()}) berhasil diunggah ke Arsip Dokumen.',
+            )
+            return redirect('riwayat_dokumen')
 
-    dokumen_jad_qs = DokumenJAD.objects.filter(dosen=dosen)
-    if not is_user_tim_penilai_aa(request.user):
-        dokumen_jad_qs = dokumen_jad_qs.exclude(jenis_dokumen__in=AA_DOC_CODES)
-    dokumen_jad_list = (
-        dokumen_jad_qs
-        .select_related('pengajuan')
-        .only(
-            'id',
-            'jenis_dokumen',
-            'nama_file',
-            'dibuat_pada',
-            'pengajuan__id',
-            'pengajuan__jabatan_tujuan',
-            'pengajuan__jalur',
-        )
-        .order_by('-dibuat_pada')
+    arsip_pribadi_list = list(
+        ArsipDokumenDosen.objects.filter(dosen=dosen)
+        .only('id', 'kategori', 'judul', 'nomor_dokumen', 'tahun', 'nama_file', 'diunggah_pada')
+        .order_by('-diunggah_pada', '-id')
     )
+    kat_counts = {
+        'SEMUA': len(arsip_pribadi_list),
+        'SK_JAFUNG': sum(1 for x in arsip_pribadi_list if x.kategori == 'SK_JAFUNG'),
+        'IJAZAH': sum(1 for x in arsip_pribadi_list if x.kategori == 'IJAZAH'),
+        'SERDOS': sum(1 for x in arsip_pribadi_list if x.kategori == 'SERDOS'),
+    }
+
     return render(
         request,
         'skp/riwayat.html',
         {
             'dosen': dosen,
-            'dokumen_list': dokumen_list,
-            'dokumen_jad_list': dokumen_jad_list,
+            'upload_form': upload_form,
+            'arsip_pribadi_list': arsip_pribadi_list,
+            'kat_counts': kat_counts,
         },
     )
+
+
+def unduh_arsip_dokumen(request, arsip_id):
+    """Unduh dokumen Arsip Dokumen Dosen (SK Jafung, Ijazah, Serdos) untuk Dosen pemilik & Admin."""
+    is_admin_ctx = request.path.startswith('/admin/')
+    if not request.user.is_authenticated:
+        return redirect('admin:login' if is_admin_ctx else 'login')
+
+    arsip = get_object_or_404(
+        ArsipDokumenDosen.objects.select_related('dosen'),
+        pk=arsip_id,
+    )
+    is_admin = bool(request.user.is_staff or request.user.is_superuser)
+    dosen_aktif = getattr(request.user, 'data_dosen', None)
+    if not is_admin and (dosen_aktif is None or arsip.dosen_id != dosen_aktif.id):
+        raise Http404('Arsip dokumen tidak ditemukan.')
+
+    if not arsip.file_dokumen:
+        raise Http404('File arsip dokumen tidak ditemukan.')
+
+    try:
+        file_obj = arsip.file_dokumen.open('rb')
+    except (FileNotFoundError, OSError) as exc:
+        raise Http404('File arsip dokumen tidak ditemukan di penyimpanan.') from exc
+
+    download_name = arsip.nama_file or Path(arsip.file_dokumen.name).name
+    return FileResponse(
+        file_obj,
+        as_attachment=True,
+        filename=download_name,
+    )
+
+
+@require_POST
+@login_required(login_url='login')
+def hapus_arsip_dokumen(request, arsip_id):
+    dosen, redirect_response = _require_dosen_ready(request)
+    if redirect_response:
+        return redirect_response
+
+    arsip = get_object_or_404(ArsipDokumenDosen, pk=arsip_id, dosen=dosen)
+    judul = arsip.judul
+    if arsip.file_dokumen:
+        old_name = arsip.file_dokumen.name
+        storage = arsip.file_dokumen.storage
+        try:
+            storage.delete(old_name)
+        except Exception:
+            pass
+    arsip.delete()
+    messages.success(request, f'Dokumen "{judul}" berhasil dihapus dari Arsip Dokumen.')
+    return redirect('riwayat_dokumen')
 
 
 @login_required(login_url='login')

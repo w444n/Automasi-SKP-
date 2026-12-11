@@ -6,6 +6,8 @@ from django.db import models
 from django.utils.html import format_html
 
 from .models import (
+    ArsipDokumenDosen,
+    Berita,
     Dosen,
     PeriodeSKP,
     KegiatanDosen,
@@ -441,6 +443,115 @@ class DokumenJADAdmin(admin.ModelAdmin):
     ordering = ('-dibuat_pada',)
     list_per_page = 25
     show_full_result_count = False
+
+
+@admin.register(ArsipDokumenDosen)
+class ArsipDokumenDosenAdmin(admin.ModelAdmin):
+    list_display = (
+        'judul',
+        'dosen',
+        'kategori_badge',
+        'nomor_dokumen',
+        'tahun',
+        'diunggah_pada',
+        'tombol_unduh',
+    )
+    list_select_related = ('dosen',)
+    search_fields = (
+        'judul',
+        'nomor_dokumen',
+        'tahun',
+        'nama_file',
+        'dosen__nama_lengkap',
+        'dosen__nidn',
+        'dosen__nuptk',
+        'dosen__nip',
+    )
+    list_filter = ()
+    fieldsets = (
+        ('Arsip Dokumen Dosen (SK Jabatan Fungsional / Ijazah / Serdos)', {
+            'fields': (
+                'dosen',
+                'kategori',
+                'judul',
+                'nomor_dokumen',
+                'tahun',
+                'file_dokumen',
+            ),
+        }),
+    )
+    ordering = ('-diunggah_pada',)
+    list_per_page = 25
+    show_full_result_count = False
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'dosen':
+            kwargs['queryset'] = Dosen.objects.only(
+                'id', 'nama_lengkap', 'nidn', 'nuptk', 'nip'
+            ).order_by('nama_lengkap')
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        import os
+        if not change or not obj.diunggah_oleh_id:
+            obj.diunggah_oleh = request.user
+        if 'file_dokumen' in form.changed_data and obj.file_dokumen:
+            obj.nama_file = os.path.basename(obj.file_dokumen.name)[:255]
+        super().save_model(request, obj, form, change)
+
+    @admin.display(description='Kategori', ordering='kategori')
+    def kategori_badge(self, obj):
+        if obj.kategori == 'SK_JAFUNG':
+            return format_html('<span class="skp-badge skp-badge-maroon">{}</span>', 'SK Jabatan Fungsional')
+        if obj.kategori == 'IJAZAH':
+            return format_html('<span class="skp-badge skp-badge-muted">{}</span>', 'Ijazah Dosen')
+        return format_html('<span class="skp-badge skp-badge-success">{}</span>', 'Sertifikasi Dosen (Serdos)')
+
+    @admin.display(description='File')
+    def tombol_unduh(self, obj):
+        if not obj.file_dokumen:
+            return '-'
+        return format_html(
+            '<a class="button" href="/admin/arsip-dokumen/{}/unduh/" download style="padding:4px 10px;font-size:0.78rem;">Unduh</a>',
+            obj.pk,
+        )
+
+
+@admin.register(Berita)
+class BeritaAdmin(admin.ModelAdmin):
+    list_display = (
+        'judul',
+        'status_tampil_badge',
+        'disematkan_badge',
+        'dibuat_oleh',
+        'dibuat_pada',
+    )
+    list_select_related = ('dibuat_oleh',)
+    search_fields = ('judul', 'isi')
+    list_filter = ()
+    fieldsets = (
+        ('Konten Berita untuk Seluruh Dosen', {
+            'fields': ('judul', 'isi', 'tautan', 'disematkan', 'aktif'),
+        }),
+    )
+    ordering = ('-disematkan', '-dibuat_pada')
+    list_per_page = 25
+    show_full_result_count = False
+
+    def save_model(self, request, obj, form, change):
+        if not change or not obj.dibuat_oleh_id:
+            obj.dibuat_oleh = request.user
+        super().save_model(request, obj, form, change)
+
+    @admin.display(description='Tampil', ordering='aktif')
+    def status_tampil_badge(self, obj):
+        return _render_status_badge(obj.aktif, 'Aktif', 'Disembunyikan')
+
+    @admin.display(description='Prioritas', ordering='disematkan')
+    def disematkan_badge(self, obj):
+        if obj.disematkan:
+            return format_html('<span class="skp-badge skp-badge-maroon">{}</span>', 'Penting')
+        return format_html('<span class="skp-badge skp-badge-muted">{}</span>', 'Normal')
 
 
 # Ganti UserAdmin bawaan agar kolom boolean tidak menampilkan ikon <img> yang pecah di Vercel

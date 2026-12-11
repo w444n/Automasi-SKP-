@@ -427,10 +427,11 @@ class SKPIntegrationTestCase(TestCase):
         self.assertEqual(generated.tables[11].rows[0].cells[1].text, 'Sesuai Ekspektasi')
         self.assertEqual(generated.tables[11].rows[1].cells[1].text, 'Baik/Baik Sekali')
 
-        # Cek Riwayat & Unduh Dokumen milik sendiri
+        # Cek halaman Arsip Dokumen & Unduh Dokumen SKP milik sendiri
         resp_riwayat = self.client.get(reverse('riwayat_dokumen'))
         self.assertEqual(resp_riwayat.status_code, 200)
-        self.assertContains(resp_riwayat, dok.nama_file)
+        self.assertContains(resp_riwayat, 'Arsip Dokumen')
+        self.assertNotContains(resp_riwayat, 'Arsip Dokumen SKP (Word)')
         resp_unduh = self.client.get(reverse('unduh_dokumen', args=[dok.id]))
         self.assertEqual(resp_unduh.status_code, 200)
         resp_unduh.close()
@@ -709,8 +710,8 @@ class SKPIntegrationTestCase(TestCase):
             and 'SKP_KEGIATANDOSEN' in query['sql'].upper()
         ]
         self.assertEqual(len(activity_count_queries), 1)
-        # Total seluruh query pada halaman dashboard user maksimal 4 (auth+dosen, periode, agregasi+dokumen, notifikasi)
-        self.assertLessEqual(len(queries), 4)
+        # Total seluruh query pada halaman dashboard user maksimal 5 (auth+dosen, periode, agregasi+dokumen, berita, notifikasi)
+        self.assertLessEqual(len(queries), 5)
 
     def test_request_dashboard_tidak_menyimpan_ulang_session(self):
         self.client.force_login(self.user_b)
@@ -1903,6 +1904,109 @@ class JADEcosystemTests(TestCase):
         self.assertTrue(
             Notifikasi.objects.filter(penerima=self.user_dosen, kategori='SKP_PERIODE').exists()
         )
+
+    def test_revisi_syarat_jad_berita_dan_arsip_dokumen(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from skp.models import ArsipDokumenDosen, Berita, Notifikasi
+
+        # 1. Informasi Persyaratan JAD memuat SINTA 2, SINTA 1, Penulis Pertama, & Bukti Korespondensi
+        self.client.force_login(self.user_dosen)
+        r_dash = self.client.get(reverse('dashboard'))
+        self.assertEqual(r_dash.status_code, 200)
+        self.assertContains(r_dash, 'SINTA 4')
+        self.assertContains(r_dash, 'SINTA 2')
+        self.assertContains(r_dash, 'SINTA 1')
+        self.assertContains(r_dash, 'Scopus Q2')
+        self.assertContains(r_dash, 'Penulis Pertama')
+        self.assertContains(r_dash, 'Bukti Korespondensi')
+
+        # 2. Admin input Berita -> tampil di Dashboard SEMUA dosen (tanpa spam notifikasi lonceng)
+        self.client.post(
+            '/admin/login/',
+            {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'},
+        )
+        r_adm_idx = self.client.get('/admin/')
+        self.assertEqual(r_adm_idx.status_code, 200)
+        self.assertContains(r_adm_idx, 'Arsip Dokumen')
+        self.assertContains(r_adm_idx, 'Berita')
+
+        r_add_berita = self.client.post(
+            reverse('admin:skp_berita_add'),
+            {
+                'judul': 'Jadwal Pengusulan JAD Semester Genap 2026',
+                'isi': 'Mohon seluruh dosen melengkapi berkas JAD sebelum tanggal 30.',
+                'tautan': 'https://nusaputra.ac.id/pengumuman-jad',
+                'disematkan': 'on',
+                'aktif': 'on',
+            },
+        )
+        self.assertRedirects(r_add_berita, reverse('admin:skp_berita_changelist'))
+        Berita.objects.create(judul='Berita Tersembunyi', isi='Draft', aktif=False)
+
+        # Tidak mengirim notifikasi lonceng
+        self.assertEqual(Notifikasi.objects.count(), 0)
+
+        # Tampil di Dashboard kedua user dosen (user_dosen & user_tp)
+        for u in (self.user_dosen, self.user_tp):
+            self.client.force_login(u)
+            r_u = self.client.get(reverse('dashboard'))
+            self.assertEqual(r_u.status_code, 200)
+            self.assertContains(r_u, 'Jadwal Pengusulan JAD Semester Genap 2026')
+            self.assertNotContains(r_u, 'Berita Tersembunyi')
+
+        # 3. Arsip Dokumen (Upload, Unduh, Hapus) untuk SK Jafung, Ijazah, & Serdos
+        self.client.force_login(self.user_dosen)
+        for kat, judul in (
+            ('SK_JAFUNG', 'SK Asisten Ahli 2023'),
+            ('IJAZAH', 'Ijazah S2 Desain'),
+            ('SERDOS', 'Sertifikat Pendidik 2025'),
+        ):
+            pdf = SimpleUploadedFile(f'{kat.lower()}.pdf', b'%PDF-1.4 isi ' + kat.encode(), content_type='application/pdf')
+            r_up = self.client.post(
+                reverse('riwayat_dokumen'),
+                {
+                    'kategori': kat,
+                    'judul': judul,
+                    'nomor_dokumen': f'NO-{kat}-01',
+                    'tahun': '2025',
+                    'file_dokumen': pdf,
+                },
+            )
+            self.assertRedirects(r_up, reverse('riwayat_dokumen'))
+
+        self.assertEqual(ArsipDokumenDosen.objects.filter(dosen=self.dosen_lektor).count(), 3)
+        r_arsip_page = self.client.get(reverse('riwayat_dokumen'))
+        self.assertEqual(r_arsip_page.status_code, 200)
+        self.assertContains(r_arsip_page, 'SK Jabatan Fungsional')
+        self.assertContains(r_arsip_page, 'Ijazah Dosen')
+        self.assertContains(r_arsip_page, 'Sertifikasi Dosen (Serdos)')
+        self.assertContains(r_arsip_page, 'SK Asisten Ahli 2023')
+        self.assertNotContains(r_arsip_page, 'Arsip Berkas Pengajuan JAD (Word)')
+        self.assertNotContains(r_arsip_page, 'Arsip Dokumen SKP (Word)')
+
+        dok_sk = ArsipDokumenDosen.objects.get(dosen=self.dosen_lektor, kategori='SK_JAFUNG')
+        r_dl_owner = self.client.get(reverse('unduh_arsip_dokumen', args=[dok_sk.id]))
+        self.assertEqual(r_dl_owner.status_code, 200)
+        self.assertEqual(b''.join(r_dl_owner.streaming_content), b'%PDF-1.4 isi SK_JAFUNG')
+        r_dl_owner.close()
+
+        # Dosen lain tidak bisa mengunduh dokumen milik dosen ini
+        self.client.force_login(self.user_tp)
+        self.assertEqual(self.client.get(reverse('unduh_arsip_dokumen', args=[dok_sk.id])).status_code, 404)
+
+        # Admin bisa lihat daftar Arsip Dokumen & mengunduh file milik dosen
+        r_adm_list = self.client.get(reverse('admin:skp_arsipdokumendosen_changelist'))
+        self.assertEqual(r_adm_list.status_code, 200)
+        self.assertContains(r_adm_list, 'SK Asisten Ahli 2023')
+        r_dl_adm = self.client.get(reverse('admin_unduh_arsip_dokumen', args=[dok_sk.id]))
+        self.assertEqual(r_dl_adm.status_code, 200)
+        r_dl_adm.close()
+
+        # Dosen pemilik bisa menghapus dokumen yang diunggah
+        self.client.force_login(self.user_dosen)
+        r_del = self.client.post(reverse('hapus_arsip_dokumen', args=[dok_sk.id]))
+        self.assertRedirects(r_del, reverse('riwayat_dokumen'))
+        self.assertFalse(ArsipDokumenDosen.objects.filter(pk=dok_sk.id).exists())
 
 
 

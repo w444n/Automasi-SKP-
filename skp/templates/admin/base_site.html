@@ -894,7 +894,8 @@
     <a href="{% url 'admin_jad_visualisasi' %}"><i class="bi bi-pie-chart-fill" style="margin-right:5px;color:#2563EB;"></i>Visualisasi JAD</a>
     <a href="{% url 'admin_jad_panel_aa' %}"><i class="bi bi-clipboard2-check-fill" style="margin-right:5px;color:#059669;"></i>Panel JAD &amp; AA</a>
     <a href="{% url 'admin:skp_dosen_changelist' %}" class="{% if '/admin/skp/dosen/' in request.path %}is-active{% endif %}"><i class="bi bi-person-vcard-fill" style="margin-right:5px;color:#0D9488;"></i>Data Dosen</a>
-    <a href="{% url 'admin:skp_dokumenjad_changelist' %}" class="{% if '/admin/skp/dokumenjad/' in request.path %}is-active{% endif %}"><i class="bi bi-folder2-open" style="margin-right:5px;color:#EA580C;"></i>Arsip JAD</a>
+    <a href="{% url 'admin:skp_arsipdokumendosen_changelist' %}" class="{% if '/admin/skp/arsipdokumendosen/' in request.path or '/admin/skp/dokumenjad/' in request.path %}is-active{% endif %}"><i class="bi bi-folder2-open" style="margin-right:5px;color:#EA580C;"></i>Arsip Dokumen</a>
+    <a href="{% url 'admin:skp_berita_changelist' %}" class="{% if '/admin/skp/berita/' in request.path %}is-active{% endif %}"><i class="bi bi-newspaper" style="margin-right:5px;color:#0284C7;"></i>Berita</a>
     <a href="{% url 'admin:skp_periodeskp_changelist' %}" class="{% if '/admin/skp/periodeskp/' in request.path %}is-active{% endif %}"><i class="bi bi-calendar-check-fill" style="margin-right:5px;color:#7C3AED;"></i>Periode SKP</a>
     <a href="{% url 'admin:skp_kegiatandosen_changelist' %}" class="{% if '/admin/skp/kegiatandosen/' in request.path %}is-active{% endif %}"><i class="bi bi-list-task" style="margin-right:5px;color:#0284C7;"></i>Kegiatan SKP</a>
     <a href="{% url 'admin:skp_pejabatpenilaiskp_changelist' %}" class="{% if '/admin/skp/pejabatpenilaiskp/' in request.path %}is-active{% endif %}"><i class="bi bi-person-badge-fill" style="margin-right:5px;color:#4F46E5;"></i>Pejabat Penilai</a>

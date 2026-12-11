@@ -28,6 +28,8 @@ urlpatterns = [
     path('periode/<int:periode_id>/rekap/', views.rekap_skp, name='rekap_skp'),
     path('periode/<int:periode_id>/generate/', views.generate_skp, name='generate_skp'),
     path('riwayat-dokumen/', views.riwayat_dokumen, name='riwayat_dokumen'),
+    path('arsip-dokumen/<int:arsip_id>/unduh/', views.unduh_arsip_dokumen, name='unduh_arsip_dokumen'),
+    path('arsip-dokumen/<int:arsip_id>/hapus/', views.hapus_arsip_dokumen, name='hapus_arsip_dokumen'),
     path('dokumen/<int:dokumen_id>/unduh/', views.unduh_dokumen, name='unduh_dokumen'),
 
     # Modul Jabatan Akademik Dosen (JAD — Lektor ke Atas, Ekosistem Asisten Ahli, & Visualisasi)

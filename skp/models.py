@@ -10,6 +10,8 @@ from django.db.models import Q
 MAX_SK_AA_PDF_BYTES = 10 * 1024 * 1024  # 10 MB
 MAX_FOTO_PROFIL_BYTES = 3 * 1024 * 1024  # 3 MB
 ALLOWED_FOTO_PROFIL_EXTS = ('.jpg', '.jpeg', '.png', '.webp')
+MAX_ARSIP_DOKUMEN_BYTES = 10 * 1024 * 1024  # 10 MB
+ALLOWED_ARSIP_DOKUMEN_EXTS = ('.pdf', '.jpg', '.jpeg', '.png', '.webp', '.doc', '.docx')
 
 
 def validate_sk_aa_pdf(file_obj):
@@ -32,6 +34,17 @@ def validate_foto_profil(file_obj):
     size = getattr(file_obj, 'size', None)
     if size is not None and size > MAX_FOTO_PROFIL_BYTES:
         raise ValidationError('Ukuran foto profil maksimal 3 MB.')
+
+
+def validate_arsip_dokumen(file_obj):
+    if not file_obj:
+        return
+    name = (getattr(file_obj, 'name', '') or '').lower()
+    if not name.endswith(ALLOWED_ARSIP_DOKUMEN_EXTS):
+        raise ValidationError('File arsip dokumen harus berformat PDF, JPG, PNG, WEBP, atau Word (.doc/.docx).')
+    size = getattr(file_obj, 'size', None)
+    if size is not None and size > MAX_ARSIP_DOKUMEN_BYTES:
+        raise ValidationError('Ukuran file arsip dokumen maksimal 10 MB.')
 
 
 def _tambah_tahun(tanggal_awal, jumlah_tahun):
@@ -1153,3 +1166,115 @@ class Notifikasi(models.Model):
 
     def __str__(self):
         return f"[{self.get_kategori_display()}] {self.judul} -> {self.penerima}"
+
+
+class Berita(models.Model):
+    """Berita dan informasi resmi dari Admin untuk ditampilkan pada Dashboard semua dosen."""
+
+    judul = models.CharField(max_length=200, verbose_name='Judul Berita')
+    isi = models.TextField(verbose_name='Isi Informasi / Berita')
+    tautan = models.URLField(
+        max_length=500,
+        blank=True,
+        default='',
+        verbose_name='Tautan Tambahan (Opsional)',
+    )
+    disematkan = models.BooleanField(default=False, verbose_name='Sematkan di Atas (Penting)')
+    aktif = models.BooleanField(default=True, verbose_name='Tampilkan ke Dosen')
+    dibuat_oleh = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='berita_dibuat',
+    )
+    dibuat_pada = models.DateTimeField(auto_now_add=True)
+    diperbarui_pada = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-disematkan', '-dibuat_pada', '-id']
+        verbose_name = 'Berita'
+        verbose_name_plural = 'Berita'
+        indexes = [
+            models.Index(
+                fields=['aktif', '-disematkan', '-dibuat_pada'],
+                name='idx_berita_aktif_urut',
+            ),
+        ]
+
+    def __str__(self):
+        return self.judul
+
+
+class ArsipDokumenDosen(models.Model):
+    """
+    Arsip Dokumen Penting Dosen (SK Jabatan Fungsional, Ijazah Dosen, Sertifikasi Dosen / Serdos)
+    yang dapat diunggah dan diunduh oleh Dosen maupun Admin.
+    """
+
+    KATEGORI_CHOICES = [
+        ('SK_JAFUNG', 'SK Jabatan Fungsional'),
+        ('IJAZAH', 'Ijazah Dosen'),
+        ('SERDOS', 'Sertifikasi Dosen (Serdos)'),
+    ]
+
+    dosen = models.ForeignKey(
+        Dosen,
+        on_delete=models.CASCADE,
+        related_name='arsip_dokumen_pribadi',
+    )
+    kategori = models.CharField(
+        max_length=30,
+        choices=KATEGORI_CHOICES,
+        verbose_name='Kategori Dokumen',
+    )
+    judul = models.CharField(
+        max_length=200,
+        verbose_name='Judul / Keterangan Dokumen',
+    )
+    nomor_dokumen = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        verbose_name='Nomor SK / Ijazah / Sertifikat (Opsional)',
+    )
+    tahun = models.CharField(
+        max_length=10,
+        blank=True,
+        default='',
+        verbose_name='Tahun (Opsional)',
+    )
+    file_dokumen = models.FileField(
+        upload_to='arsip_dokumen/%Y/',
+        validators=[validate_arsip_dokumen],
+        verbose_name='File Dokumen (PDF / Gambar / Word, Maks. 10 MB)',
+    )
+    nama_file = models.CharField(max_length=255, blank=True, default='')
+    diunggah_oleh = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='arsip_dokumen_diunggah',
+    )
+    diunggah_pada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-diunggah_pada', '-id']
+        verbose_name = 'Arsip Dokumen'
+        verbose_name_plural = 'Arsip Dokumen'
+        indexes = [
+            models.Index(
+                fields=['dosen', 'kategori', '-diunggah_pada'],
+                name='idx_arsipdok_dosen_kat',
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.file_dokumen and not self.nama_file:
+            import os
+            self.nama_file = os.path.basename(self.file_dokumen.name)[:255]
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.get_kategori_display()} - {self.judul} ({self.dosen.nama_lengkap})"

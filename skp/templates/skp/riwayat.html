@@ -3,40 +3,138 @@
 {% block title %}Arsip Dokumen · Jabatan Akademik Dosen Universitas Nusa Putra{% endblock %}
 
 {% block content %}
+<!-- Bagian 1: Arsip Dokumen Penting Dosen (SK Jafung, Ijazah, Serdos) — Upload & Unduh -->
 <div class="card card-skp p-4 bg-white mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <h1 class="h5 fw-bold mb-0"><i class="bi bi-award-fill ic-award me-2"></i>Arsip Dokumen JAD</h1>
-        <div class="d-flex gap-2">
-            <a class="btn btn-primary btn-sm" href="{% url 'jad_list' %}"><i class="bi bi-award-fill me-1"></i>Pengajuan JAD</a>
+        <div>
+            <h1 class="h4 fw-bold mb-1"><i class="bi bi-folder2-open ic-folder me-2"></i>Arsip Dokumen</h1>
+            <div class="small text-muted">
+                Simpan dan unduh dokumen penting Anda: <strong>SK Jabatan Fungsional</strong>, <strong>Ijazah Dosen</strong>, dan <strong>Sertifikasi Dosen (Serdos)</strong>.
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#collapseUploadArsip" aria-expanded="{% if upload_form.errors %}true{% else %}false{% endif %}">
+                <i class="bi bi-cloud-arrow-up-fill me-1"></i>Upload Dokumen
+            </button>
+            <a class="btn btn-outline-primary btn-sm" href="{% url 'jad_list' %}"><i class="bi bi-award-fill ic-award me-1"></i>Pengajuan JAD</a>
             <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}"><i class="bi bi-arrow-left me-1"></i>Dashboard</a>
         </div>
     </div>
 
+    <!-- Form Upload Dokumen -->
+    <div class="collapse {% if upload_form.errors or not arsip_pribadi_list %}show{% endif %} mb-4" id="collapseUploadArsip">
+        <div class="border rounded-3 p-3 bg-light">
+            <div class="fw-semibold small text-dark mb-3">
+                <i class="bi bi-upload ic-dosen me-1"></i>Unggah Dokumen Baru ke Arsip Dokumen
+            </div>
+            <form method="post" enctype="multipart/form-data" novalidate>
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="{{ upload_form.kategori.id_for_label }}" class="form-label small fw-semibold mb-1">{{ upload_form.kategori.label }}</label>
+                        {{ upload_form.kategori }}
+                        {% for err in upload_form.kategori.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-5">
+                        <label for="{{ upload_form.judul.id_for_label }}" class="form-label small fw-semibold mb-1">{{ upload_form.judul.label }}</label>
+                        {{ upload_form.judul }}
+                        {% for err in upload_form.judul.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-3">
+                        <label for="{{ upload_form.tahun.id_for_label }}" class="form-label small fw-semibold mb-1">{{ upload_form.tahun.label }}</label>
+                        {{ upload_form.tahun }}
+                        {% for err in upload_form.tahun.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-5">
+                        <label for="{{ upload_form.nomor_dokumen.id_for_label }}" class="form-label small fw-semibold mb-1">{{ upload_form.nomor_dokumen.label }}</label>
+                        {{ upload_form.nomor_dokumen }}
+                        {% for err in upload_form.nomor_dokumen.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-7">
+                        <label for="{{ upload_form.file_dokumen.id_for_label }}" class="form-label small fw-semibold mb-1">{{ upload_form.file_dokumen.label }}</label>
+                        {{ upload_form.file_dokumen }}
+                        {% for err in upload_form.file_dokumen.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <button type="submit" class="btn btn-primary btn-sm px-4">
+                        <i class="bi bi-cloud-arrow-up me-1"></i>Simpan &amp; Upload
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Filter Kategori Cepat -->
+    <div class="d-flex flex-wrap gap-2 mb-3" id="arsipFilterPills">
+        <button type="button" class="btn btn-primary btn-sm arsip-kat-btn" data-kat="SEMUA">
+            Semua ({{ kat_counts.SEMUA }})
+        </button>
+        <button type="button" class="btn btn-outline-primary btn-sm arsip-kat-btn" data-kat="SK_JAFUNG">
+            <i class="bi bi-award-fill me-1"></i>SK Jabatan Fungsional ({{ kat_counts.SK_JAFUNG }})
+        </button>
+        <button type="button" class="btn btn-outline-primary btn-sm arsip-kat-btn" data-kat="IJAZAH">
+            <i class="bi bi-mortarboard-fill me-1"></i>Ijazah Dosen ({{ kat_counts.IJAZAH }})
+        </button>
+        <button type="button" class="btn btn-outline-primary btn-sm arsip-kat-btn" data-kat="SERDOS">
+            <i class="bi bi-patch-check-fill me-1"></i>Sertifikasi Dosen / Serdos ({{ kat_counts.SERDOS }})
+        </button>
+    </div>
+
+    <!-- Tabel Dokumen Unggahan -->
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0" id="arsipPribadiTable">
             <thead>
                 <tr>
-                    <th style="width: 55px;">No</th>
-                    <th>Dokumen</th>
-                    <th>Target</th>
-                    <th>Tanggal</th>
-                    <th style="width: 110px;">File</th>
+                    <th style="width: 50px;">No</th>
+                    <th style="width: 205px;">Kategori</th>
+                    <th>Judul &amp; Nomor Dokumen</th>
+                    <th style="width: 85px;">Tahun</th>
+                    <th style="width: 145px;">Diunggah</th>
+                    <th style="width: 175px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
-                {% for d in dokumen_jad_list %}
-                    <tr>
-                        <td class="text-center">{{ forloop.counter }}</td>
-                        <td class="fw-semibold">{{ d.get_jenis_dokumen_display }}</td>
-                        <td><span class="badge badge-tambahan">{{ d.pengajuan.jabatan_tujuan }}</span></td>
-                        <td class="small text-muted">{{ d.dibuat_pada|date:'d M Y H:i' }}</td>
+                {% for item in arsip_pribadi_list %}
+                    <tr class="arsip-pribadi-row" data-kat="{{ item.kategori }}">
+                        <td class="text-center arsip-row-no">{{ forloop.counter }}</td>
                         <td>
-                            <a class="btn btn-outline-word btn-sm" href="{% url 'jad_unduh_arsip' d.id %}" download><i class="bi bi-file-earmark-word-fill ic-word me-1"></i>Unduh</a>
+                            {% if item.kategori == 'SK_JAFUNG' %}
+                                <span class="badge badge-tambahan"><i class="bi bi-award-fill me-1"></i>SK Jabatan Fungsional</span>
+                            {% elif item.kategori == 'IJAZAH' %}
+                                <span class="badge bg-info text-dark"><i class="bi bi-mortarboard-fill me-1"></i>Ijazah Dosen</span>
+                            {% else %}
+                                <span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i>Sertifikasi Dosen (Serdos)</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="fw-semibold text-dark">{{ item.judul }}</div>
+                            {% if item.nomor_dokumen %}
+                                <div class="small text-muted">No: {{ item.nomor_dokumen }}</div>
+                            {% endif %}
+                            {% if item.nama_file %}
+                                <div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-paperclip me-1"></i>{{ item.nama_file }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="small">{{ item.tahun|default:'-' }}</td>
+                        <td class="small text-muted">{{ item.diunggah_pada|date:'d M Y H:i' }}</td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <a class="btn btn-outline-primary btn-sm" href="{% url 'unduh_arsip_dokumen' item.id %}" download>
+                                    <i class="bi bi-download me-1"></i>Unduh
+                                </a>
+                                <form method="post" action="{% url 'hapus_arsip_dokumen' item.id %}" class="d-inline" onsubmit="return confirm('Hapus dokumen ini dari Arsip Dokumen?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="5" class="text-muted text-center py-4">Belum ada arsip dokumen JAD.</td>
+                        <td colspan="6" class="text-muted text-center py-4">
+                            Belum ada dokumen yang diunggah. Gunakan formulir di atas untuk mengunggah SK Jabatan Fungsional, Ijazah Dosen, atau Sertifikasi Dosen (Serdos).
+                        </td>
                     </tr>
                 {% endfor %}
             </tbody>
@@ -44,37 +142,31 @@
     </div>
 </div>
 
-<div class="card card-skp p-4 bg-white">
-    <h2 class="h5 fw-bold mb-3"><i class="bi bi-file-earmark-word-fill ic-word me-2"></i>Arsip Dokumen SKP</h2>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead>
-                <tr>
-                    <th style="width: 55px;">No</th>
-                    <th>Nama Dokumen</th>
-                    <th>Periode</th>
-                    <th>Tanggal</th>
-                    <th style="width: 110px;">File</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for d in dokumen_list %}
-                    <tr>
-                        <td class="text-center">{{ forloop.counter }}</td>
-                        <td class="fw-semibold">{{ d.nama_file }}</td>
-                        <td>{{ d.periode.nama_periode }} ({{ d.periode.tahun }})</td>
-                        <td class="small text-muted">{{ d.dibuat_pada|date:'d M Y H:i' }}</td>
-                        <td>
-                            <a class="btn btn-outline-word btn-sm" href="{% url 'unduh_dokumen' d.id %}" download><i class="bi bi-file-earmark-word-fill ic-word me-1"></i>Unduh</a>
-                        </td>
-                    </tr>
-                {% empty %}
-                    <tr>
-                        <td colspan="5" class="text-muted text-center py-4">Belum ada arsip dokumen SKP.</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
+<script>
+(function () {
+    const buttons = Array.from(document.querySelectorAll('.arsip-kat-btn'));
+    const rows = Array.from(document.querySelectorAll('.arsip-pribadi-row'));
+    if (!buttons.length || !rows.length) return;
+
+    buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const targetKat = btn.dataset.kat || 'SEMUA';
+            buttons.forEach(function (b) {
+                const active = b === btn;
+                b.classList.toggle('btn-primary', active);
+                b.classList.toggle('btn-outline-primary', !active);
+            });
+            let idx = 1;
+            rows.forEach(function (row) {
+                const show = targetKat === 'SEMUA' || row.dataset.kat === targetKat;
+                row.style.display = show ? '' : 'none';
+                if (show) {
+                    const noEl = row.querySelector('.arsip-row-no');
+                    if (noEl) noEl.textContent = String(idx++);
+                }
+            });
+        });
+    });
+})();
+</script>
 {% endblock %}

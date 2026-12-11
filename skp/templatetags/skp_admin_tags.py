@@ -7,6 +7,8 @@ from django.contrib.auth.models import Group
 from django.db import connection
 
 from skp.models import (
+    ArsipDokumenDosen,
+    Berita,
     DokumenJAD,
     DokumenSKP,
     Dosen,
@@ -34,6 +36,8 @@ def get_skp_admin_summary():
         'dokumen': connection.ops.quote_name(DokumenSKP._meta.db_table),
         'pengajuan_jad': connection.ops.quote_name(PengajuanJAD._meta.db_table),
         'dokumen_jad': connection.ops.quote_name(DokumenJAD._meta.db_table),
+        'arsip_dokumen': connection.ops.quote_name(ArsipDokumenDosen._meta.db_table),
+        'berita': connection.ops.quote_name(Berita._meta.db_table),
         'user': connection.ops.quote_name(User._meta.db_table),
         'group': connection.ops.quote_name(Group._meta.db_table),
     }
@@ -52,6 +56,8 @@ def get_skp_admin_summary():
         f"(SELECT COUNT(*) FROM {tables['pengajuan_jad']}), "
         f"(SELECT COUNT(*) FROM {tables['pengajuan_jad']} WHERE jalur = 'ASISTEN_AHLI'), "
         f"(SELECT COUNT(*) FROM {tables['dokumen_jad']}), "
+        f"(SELECT COUNT(*) FROM {tables['arsip_dokumen']}), "
+        f"(SELECT COUNT(*) FROM {tables['berita']} WHERE aktif = %s), "
         f"(SELECT COUNT(*) FROM {tables['user']}), "
         f"(SELECT COUNT(*) FROM {tables['group']}), "
         f"(SELECT nama_lengkap FROM {tables['pejabat']} WHERE aktif = %s LIMIT 1), "
@@ -59,7 +65,7 @@ def get_skp_admin_summary():
     )
 
     with connection.cursor() as cursor:
-        cursor.execute(sql, [True, True, batas_2_tahun, True, True])
+        cursor.execute(sql, [True, True, batas_2_tahun, True, True, True])
         (
             total_dosen,
             dosen_aktif,
@@ -71,6 +77,8 @@ def get_skp_admin_summary():
             total_pengajuan_jad,
             total_pengajuan_aa,
             total_dokumen_jad,
+            total_arsip_pribadi,
+            total_berita,
             total_user,
             total_group,
             pejabat_nama,
@@ -85,6 +93,8 @@ def get_skp_admin_summary():
         'skp.DokumenSKP': total_dokumen,
         'skp.PengajuanJAD': total_pengajuan_jad,
         'skp.DokumenJAD': total_dokumen_jad,
+        'skp.ArsipDokumenDosen': total_arsip_pribadi,
+        'skp.Berita': total_berita,
         'auth.User': total_user,
         'auth.Group': total_group,
     }
@@ -106,6 +116,9 @@ def get_skp_admin_summary():
         'total_pengajuan_jad': total_pengajuan_jad,
         'total_pengajuan_aa': total_pengajuan_aa,
         'total_dokumen_jad': total_dokumen_jad,
+        'total_arsip_pribadi': total_arsip_pribadi,
+        'total_arsip_dokumen': total_arsip_pribadi + total_dokumen_jad,
+        'total_berita': total_berita,
         'total_user': total_user,
         'pejabat_aktif': pejabat_aktif,
         'model_counts': model_counts,
