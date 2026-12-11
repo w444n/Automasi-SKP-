@@ -2069,68 +2069,6 @@ class JADEcosystemTests(TestCase):
         self.assertTrue(d_tetap.user.check_password(DEFAULT_DOSEN_PASSWORD))
         self.assertTrue(d_tetap.wajib_ganti_password)
 
-    def test_login_as_impersonate_dan_leave_impersonate_serta_reset_pw(self):
-        from skp.models import DEFAULT_DOSEN_PASSWORD
-
-        # 1. Non-admin tidak boleh mengakses Login As
-        self.client.force_login(self.user_dosen)
-        r_forbid = self.client.post(reverse('admin_login_as_dosen', args=[self.dosen_tp.id]))
-        self.assertRedirects(r_forbid, reverse('login'), fetch_redirect_response=False)
-
-        # 2. Admin login & melihat tombol Login As di daftar Data Dosen
-        self.client.logout()
-        self.client.post(
-            '/admin/login/',
-            {'username': 'admin_jad', 'password': 'AdminPassword#2026', 'next': '/admin/'},
-        )
-        r_list = self.client.get(reverse('admin:skp_dosen_changelist'))
-        self.assertEqual(r_list.status_code, 200)
-        self.assertContains(r_list, reverse('admin_login_as_dosen', args=[self.dosen_lektor.id]))
-
-        # 3. Admin klik Login As sebagai dosen_lektor -> masuk dashboard dengan banner peran & semua logout jadi Leave Impersonate
-        r_imp = self.client.post(reverse('admin_login_as_dosen', args=[self.dosen_lektor.id]))
-        self.assertRedirects(r_imp, reverse('dashboard'))
-
-        r_dash = self.client.get(reverse('dashboard'))
-        self.assertEqual(r_dash.status_code, 200)
-        self.assertContains(r_dash, 'impersonate-banner')
-        self.assertContains(r_dash, 'Berperan sebagai')
-        self.assertContains(r_dash, 'Dosen Tetap (Asisten Ahli)')
-        self.assertContains(r_dash, self.dosen_lektor.nama_lengkap)
-        self.assertContains(r_dash, 'Leave Impersonate')
-        self.assertNotContains(r_dash, f'action="{reverse("logout")}"')
-
-        # 4. Klik Leave Impersonate -> sesi dosen keluar & langsung kembali ke Dashboard Admin (sesi admin tetap aktif)
-        r_leave = self.client.post(reverse('leave_impersonate'))
-        self.assertRedirects(r_leave, reverse('admin:index'))
-        r_adm_dash = self.client.get(reverse('admin:index'))
-        self.assertEqual(r_adm_dash.status_code, 200)
-
-        # Sesi portal dosen sudah keluar (akses dashboard tanpa login redirect ke login)
-        r_dash_after = self.client.get(reverse('dashboard'))
-        self.assertEqual(r_dash_after.status_code, 302)
-        self.assertTrue(r_dash_after.url.startswith(reverse('login')))
-
-        # 5. Uji command reset_password_dosen: semua akun direset kecuali admin & Yuswan
-        u_admin = User.objects.create_superuser(username='admin', email='admin@npu.ac.id', password='SecretAdmin#1')
-        u_yuswan = User.objects.create_superuser(username='Yuswan', email='yuswan@npu.ac.id', password='SecretYuswan#2')
-        self.user_dosen.set_password('CustomDosen#3')
-        self.user_dosen.save()
-        self.dosen_lektor.wajib_ganti_password = False
-        self.dosen_lektor.save(update_fields=['wajib_ganti_password'])
-
-        call_command('reset_password_dosen')
-
-        u_admin.refresh_from_db()
-        u_yuswan.refresh_from_db()
-        self.user_dosen.refresh_from_db()
-        self.dosen_lektor.refresh_from_db()
-
-        self.assertTrue(u_admin.check_password('SecretAdmin#1'))
-        self.assertTrue(u_yuswan.check_password('SecretYuswan#2'))
-        self.assertTrue(self.user_dosen.check_password(DEFAULT_DOSEN_PASSWORD))
-        self.assertTrue(self.dosen_lektor.wajib_ganti_password)
-
         # 2. Admin tambah Dosen Tidak Tetap -> TIDAK dibuatkan akun login, TIDAK masuk Visualisasi JAD, tapi bisa diarsipkan
         r_add_tt = self.client.post(
             reverse('admin:skp_dosen_add'),
@@ -2237,7 +2175,13 @@ class JADEcosystemTests(TestCase):
         r_forbid = self.client.post(reverse('admin_login_as_dosen', args=[self.dosen_tp.id]))
         self.assertRedirects(r_forbid, reverse('login'), fetch_redirect_response=False)
 
-        # 2. Admin login & melihat tombol Login As di daftar Data Dosen
+        # 2. Admin login & melihat tombol Login As di daftar Data Dosen (termasuk saat ada Dosen Tidak Tetap & halaman add/change)
+        d_tt_ui = Dosen.objects.create(
+            nama_lengkap='Dosen Tidak Tetap Changelist',
+            nidn='8800112233',
+            status_dosen_tetap='Dosen Tidak Tetap',
+            aktif=True,
+        )
         self.client.logout()
         self.client.post(
             '/admin/login/',
@@ -2246,6 +2190,9 @@ class JADEcosystemTests(TestCase):
         r_list = self.client.get(reverse('admin:skp_dosen_changelist'))
         self.assertEqual(r_list.status_code, 200)
         self.assertContains(r_list, reverse('admin_login_as_dosen', args=[self.dosen_lektor.id]))
+        self.assertEqual(self.client.get(reverse('admin:skp_dosen_add')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('admin:skp_dosen_change', args=[self.dosen_lektor.id])).status_code, 200)
+        self.assertEqual(self.client.get(reverse('admin:skp_dosen_change', args=[d_tt_ui.id])).status_code, 200)
 
         # 3. Admin klik Login As sebagai dosen_lektor -> masuk dashboard dengan banner peran & semua logout jadi Leave Impersonate
         r_imp = self.client.post(reverse('admin_login_as_dosen', args=[self.dosen_lektor.id]))

@@ -291,12 +291,15 @@ class DosenAdmin(admin.ModelAdmin):
                 url,
                 obj.nama_lengkap,
             )
-        return format_html('<span style="color:#9CA3AF;font-size:12px;">-</span>')
+        return format_html('<span style="color:#9CA3AF;font-size:12px;">{}</span>', '-')
 
     @admin.display(description='Mode Login As')
     def tombol_login_as_detail(self, obj):
         if not obj or not obj.pk:
-            return format_html('<span style="color:#6B7280;font-size:12px;">Simpan data dosen terlebih dahulu untuk menggunakan Login As.</span>')
+            return format_html(
+                '<span style="color:#6B7280;font-size:12px;">{}</span>',
+                'Simpan data dosen terlebih dahulu untuk menggunakan Login As.',
+            )
         if obj.aktif and obj.is_dosen_tetap and obj.user_id and obj.user.is_active:
             url = reverse('admin_login_as_dosen', args=[obj.pk])
             return format_html(
@@ -306,7 +309,10 @@ class DosenAdmin(admin.ModelAdmin):
                 url,
                 obj.nama_lengkap,
             )
-        return format_html('<span style="color:#9CA3AF;font-size:12px;">Hanya tersedia untuk Dosen Tetap aktif yang memiliki akun login.</span>')
+        return format_html(
+            '<span style="color:#9CA3AF;font-size:12px;">{}</span>',
+            'Hanya tersedia untuk Dosen Tetap aktif yang memiliki akun login.',
+        )
 
 
 @admin.register(PeriodeSKP)
