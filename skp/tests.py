@@ -164,11 +164,30 @@ class SKPIntegrationTestCase(TestCase):
             reverse('login'),
             {'identifier': '0401019001', 'password': 'Nusaputraku'},
         )
-        # Ganti password tidak memblokir dashboard, tetapi menampilkan pemberitahuan keamanan
+        # Ganti password tidak memblokir dashboard, tetapi menampilkan pemberitahuan keamanan dengan tombol tutup (X)
         resp_dash = self.client.get(reverse('dashboard'))
         self.assertEqual(resp_dash.status_code, 200)
         self.assertContains(resp_dash, 'Pemberitahuan Keamanan')
         self.assertContains(resp_dash, reverse('ganti_password'))
+        self.assertContains(resp_dash, reverse('tutup_peringatan_password'))
+
+        # Tutup banner (X) -> banner hilang selama sesi ini tanpa harus ganti password
+        resp_close = self.client.post(
+            reverse('tutup_peringatan_password'),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_close.status_code, 200)
+        resp_dash_closed = self.client.get(reverse('dashboard'))
+        self.assertNotContains(resp_dash_closed, 'Pemberitahuan Keamanan')
+
+        # Logout lalu login lagi dengan password default -> banner muncul kembali di login baru
+        self.client.post(reverse('logout'))
+        self.client.post(
+            reverse('login'),
+            {'identifier': '0401019001', 'password': 'Nusaputraku'},
+        )
+        resp_dash_relogin = self.client.get(reverse('dashboard'))
+        self.assertContains(resp_dash_relogin, 'Pemberitahuan Keamanan')
 
         # Password lemah/tidak cocok harus ditolak
         resp_bad = self.client.post(

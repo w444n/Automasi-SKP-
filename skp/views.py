@@ -18,7 +18,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import connection
 from django.db.models import Q
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -331,6 +331,7 @@ def login_dosen(request):
 
         user.backend = settings.AUTHENTICATION_BACKENDS[0]
         login(request, user)
+        request.session.pop('pw_notice_dismissed', None)
         request.session.set_expiry(60 * 60 * 24 * 30)
 
         if (
@@ -1179,3 +1180,14 @@ def hapus_semua_notifikasi(request):
     Notifikasi.objects.filter(penerima=request.user).delete()
     fallback = 'admin:index' if is_admin_ctx else 'dashboard'
     return _safe_notif_redirect(_extract_next_notif_url(request), fallback)
+
+
+@require_POST
+@login_required(login_url='login')
+def tutup_peringatan_password(request):
+    """Menyembunyikan banner peringatan password default untuk sesi login saat ini saja."""
+    request.session['pw_notice_dismissed'] = True
+    request.session.save()
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'ok': True})
+    return _safe_notif_redirect(_extract_next_notif_url(request), 'dashboard')

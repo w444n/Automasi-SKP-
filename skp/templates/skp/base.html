@@ -510,16 +510,40 @@
     </nav>
 
     <main class="container-fluid px-3 px-lg-4 py-4">
-        {% if request.user.is_authenticated and not is_admin_notif_ctx and request.user.data_dosen and request.user.data_dosen.wajib_ganti_password and request.path != '/ganti-password/' %}
-        <div class="pw-notice-bar px-3 py-2 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+        {% if request.user.is_authenticated and not is_admin_notif_ctx and request.user.data_dosen and request.user.data_dosen.wajib_ganti_password and not request.session.pw_notice_dismissed and request.path != '/ganti-password/' %}
+        <div id="pwNoticeBar" class="pw-notice-bar px-3 py-2 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
             <div>
                 <i class="bi bi-shield-exclamation me-1"></i>
                 <strong>Pemberitahuan Keamanan:</strong> Akun ini masih menggunakan password default. Disarankan mengganti password demi keamanan akun.
             </div>
-            {% if not is_impersonating %}
-            <a href="{% url 'ganti_password' %}" class="btn btn-sm btn-outline-dark py-1 px-3">Ganti Password</a>
-            {% endif %}
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                {% if not is_impersonating %}
+                <a href="{% url 'ganti_password' %}" class="btn btn-sm btn-outline-dark py-1 px-3">Ganti Password</a>
+                {% endif %}
+                <form method="post" action="{% url 'tutup_peringatan_password' %}" id="pwNoticeDismissForm" class="m-0 d-inline" data-no-loader="1">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" id="btnClosePwNotice" class="btn-close" style="font-size: 0.72rem;" aria-label="Tutup pemberitahuan" title="Tutup untuk sesi ini"></button>
+                </form>
+            </div>
         </div>
+        <script>
+        (function () {
+            const form = document.getElementById('pwNoticeDismissForm');
+            const bar = document.getElementById('pwNoticeBar');
+            if (!form || !bar) return;
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                bar.remove();
+                fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                }).catch(function () {});
+            });
+        })();
+        </script>
         {% endif %}
         {% if messages %}
         {% for message in messages %}

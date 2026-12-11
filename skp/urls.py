@@ -56,6 +56,7 @@ urlpatterns = [
     path('notifikasi/baca-semua/', views.baca_semua_notifikasi, name='baca_semua_notifikasi'),
     path('notifikasi/<int:notif_id>/hapus/', views.hapus_notifikasi, name='hapus_notifikasi'),
     path('notifikasi/hapus-semua/', views.hapus_semua_notifikasi, name='hapus_semua_notifikasi'),
+    path('notifikasi/tutup-peringatan-pw/', views.tutup_peringatan_password, name='tutup_peringatan_password'),
     path('aset/bg-kampus.jpg', views.bg_kampus_image, name='bg_kampus_image'),
     path('aset/logo-icon.png', views.logo_icon_png, name='logo_icon_png'),
     path('favicon.ico', views.favicon_ico, name='favicon_ico'),
