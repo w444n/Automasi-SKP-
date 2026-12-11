@@ -2317,6 +2317,46 @@ class JADEcosystemTests(TestCase):
         self.assertEqual(r_re.status_code, 200)
         self.assertEqual(r_re['Content-Type'], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
 
+        # 6. Aturan Hapus:
+        #    - Dosen biasa TIDAK bisa menghapus pengajuan yang sudah DIAJUKAN (tombol tidak muncul & POST ditolak)
+        #    - Dosen biasa BISA menghapus pengajuan saat masih DRAFT
+        #    - Admin / Tim Penilai AA BISA menghapus pengajuan apa pun (Draft / Diajukan / lainnya) di Panel AA
+        self.client.force_login(self.user_tp)
+        r_list_tp = self.client.get(reverse('jad_list'))
+        self.assertNotContains(r_list_tp, reverse('jad_delete', args=[peng_aa.id]))
+        r_del_forbid = self.client.post(reverse('jad_delete', args=[peng_aa.id]))
+        self.assertRedirects(r_del_forbid, reverse('jad_detail', args=[peng_aa.id]))
+        self.assertTrue(PengajuanJAD.objects.filter(pk=peng_aa.id).exists())
+
+        peng_draft = PengajuanJAD.objects.create(
+            dosen=self.dosen_tp,
+            jalur='ASISTEN_AHLI',
+            jabatan_asal='Tenaga Pengajar',
+            jabatan_tujuan='Asisten Ahli',
+            bidang_ilmu='Draft Hapus',
+            status='DRAFT',
+        )
+        r_list_tp2 = self.client.get(reverse('jad_list'))
+        self.assertContains(r_list_tp2, reverse('jad_delete', args=[peng_draft.id]))
+        r_del_draft = self.client.post(
+            reverse('jad_delete', args=[peng_draft.id]),
+            {'next': reverse('jad_list')},
+        )
+        self.assertRedirects(r_del_draft, reverse('jad_list'))
+        self.assertFalse(PengajuanJAD.objects.filter(pk=peng_draft.id).exists())
+
+        # Tim Penilai AA bisa melihat tombol Hapus di Panel AA & menghapus pengajuan yang sudah DIAJUKAN
+        self.client.force_login(self.user_penilai)
+        r_panel = self.client.get(reverse('jad_panel_aa') + '?tab=aa')
+        self.assertEqual(r_panel.status_code, 200)
+        self.assertContains(r_panel, reverse('jad_delete', args=[peng_aa.id]))
+        r_del_panel = self.client.post(
+            reverse('jad_delete', args=[peng_aa.id]),
+            {'next': reverse('jad_panel_aa') + '?tab=aa'},
+        )
+        self.assertRedirects(r_del_panel, reverse('jad_panel_aa') + '?tab=aa')
+        self.assertFalse(PengajuanJAD.objects.filter(pk=peng_aa.id).exists())
+
 
 
 

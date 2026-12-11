@@ -116,6 +116,13 @@
                                 <div class="d-flex flex-wrap gap-1">
                                     <a href="{% url 'jad_detail' item.id %}" class="btn btn-primary btn-sm">Buka 6 Berkas</a>
                                     <a href="{% url 'jad_edit' item.id %}" class="btn btn-outline-secondary btn-sm">Edit</a>
+                                    {% if item.status == 'DRAFT' %}
+                                        <form method="post" action="{% url 'jad_delete' item.id %}" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus draft pengajuan ini?');">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="next" value="{% url 'pembuatan_dokumen' %}?tab=jad">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Hapus</button>
+                                        </form>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>

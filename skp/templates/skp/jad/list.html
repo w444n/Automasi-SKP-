@@ -100,6 +100,13 @@
                             <div class="d-flex flex-wrap gap-1">
                                 <a href="{% url 'jad_detail' item.id %}" class="btn btn-primary btn-sm">Buka</a>
                                 <a href="{% url 'jad_edit' item.id %}" class="btn btn-outline-secondary btn-sm">Edit</a>
+                                {% if item.status == 'DRAFT' %}
+                                    <form method="post" action="{% url 'jad_delete' item.id %}" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus draft pengajuan ini?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{% url 'jad_list' %}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Hapus</button>
+                                    </form>
+                                {% endif %}
                                 {% if item.sk_aa_bisa_diunduh_user %}
                                     {% if item.sk_aa_link_tersedia %}
                                         <a href="{{ item.link_drive_sk_aa }}" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm"><i class="bi bi-box-arrow-up-right me-1"></i>SK AA</a>

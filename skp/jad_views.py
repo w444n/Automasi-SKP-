@@ -561,12 +561,19 @@ def jad_delete(request, pengajuan_id):
     pengajuan = get_object_or_404(PengajuanJAD, pk=pengajuan_id)
     if not is_penilai and (dosen is None or pengajuan.dosen_id != dosen.id):
         raise Http404('Pengajuan JAD tidak ditemukan.')
-    if not is_penilai and pengajuan.status == 'SK_TERBIT':
-        messages.error(request, 'Pengajuan yang SK-nya sudah terbit tidak dapat dihapus.')
+    if not is_penilai and pengajuan.status != 'DRAFT':
+        messages.error(
+            request,
+            'Pengajuan yang sudah diajukan tidak dapat dihapus. Penghapusan hanya diperbolehkan saat status masih Draft.',
+        )
         return redirect('jad_detail', pengajuan_id=pengajuan.id)
 
     pengajuan.delete()
     messages.success(request, 'Data pengajuan JAD berhasil dihapus.')
+
+    next_url = (request.POST.get('next') or '').strip()
+    if next_url.startswith('/') and not next_url.startswith('//'):
+        return redirect(next_url)
     return redirect('admin_jad_panel_aa' if is_admin_ctx else 'jad_list')
 
 
